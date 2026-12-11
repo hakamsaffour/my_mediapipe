@@ -219,3 +219,28 @@ input[type=color]{width:100%;height:36px;border:1px solid var(--line);border-rad
 .obj{display:grid;grid-template-columns:12px 1fr auto;gap:10px;align-items:center;padding:8px 12px;border-radius:10px;background:var(--bg);font-size:14px;text-transform:capitalize}
 .obj i{width:12px;height:12px;border-radius:3px}
 .obj b{font-size:16px}
+/* Train */
+.predict{position:relative;display:grid;gap:2px;padding:14px 16px;border-radius:12px;background:var(--bg);overflow:hidden;margin-bottom:10px}
+.predict b{font-size:30px;font-weight:800;line-height:1.1;color:var(--accent)}
+.predict span{font-size:13px;color:var(--soft)}
+.predict i{position:absolute;left:0;bottom:0;height:4px;background:var(--accent);transition:width .1s}
+.addrow{display:grid;grid-template-columns:1fr auto;gap:8px}
+.addrow input,.spelltext{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-width:0}
+.spelltext{width:100%;box-sizing:border-box;resize:vertical;font-size:20px;font-weight:600;letter-spacing:.04em;margin:8px 0 0}
+.classes{display:grid;gap:6px;margin:10px 0;max-height:360px;overflow:auto}
+.gclass{display:grid;grid-template-columns:1fr auto auto;grid-template-areas:"n b x" "c s s";gap:4px 8px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid transparent}
+.gclass.rec{border-color:var(--rose)}
+.gname{grid-area:n;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gcount{grid-area:c;font-size:12px;color:var(--soft)}
+.gclass select{grid-area:s;font:inherit;font-size:13px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.gclass [data-rec]{grid-area:b}.gclass [data-del]{grid-area:x}
+.btn.icon{width:34px;padding:0;justify-content:center;font-size:18px}
+/* Hands-free cursor */
+.hfcursor{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;z-index:1000;pointer-events:none;
+  border:3px solid #fff;box-shadow:0 0 0 2px var(--accent),0 4px 14px rgba(0,0,0,.35);
+  background:conic-gradient(color-mix(in srgb,var(--accent) 70%,transparent) calc(var(--p,0)*360deg),transparent 0);transition:transform .05s linear}
+.hfcursor.down{background:var(--accent);scale:.8}
+.hfcursor.clicked{animation:hfclick .35s}
+@keyframes hfclick{from{box-shadow:0 0 0 2px var(--accent),0 0 0 0 var(--accent)}to{box-shadow:0 0 0 2px var(--accent),0 0 0 18px transparent}}
+.hf-hover{outline:3px solid var(--accent)!important;outline-offset:2px}
+.gclass .btn.small,.row .btn.small,.addrow .btn.small{margin-top:0}

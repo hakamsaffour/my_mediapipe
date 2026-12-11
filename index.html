@@ -46,6 +46,7 @@
     <button role="tab" data-mode="body" aria-selected="false">Body</button>
     <button role="tab" data-mode="face" aria-selected="false">Face</button>
     <button role="tab" data-mode="scene" aria-selected="false">Scene</button>
+    <button role="tab" data-mode="train" aria-selected="false">Train</button>
     <button role="tab" data-mode="game" aria-selected="false">Games</button>
   </div>
   <div class="actions">
@@ -263,6 +264,37 @@
       </div>
     </section>
 
+    <section id="panel-train" class="panel" hidden>
+      <div class="card">
+        <h2>Your signs</h2>
+        <div id="predict" class="predict" aria-live="polite"><b>–</b><span>Record at least two signs to start recognising.</span></div>
+        <div class="addrow">
+          <input id="newClass" type="text" maxlength="24" placeholder="Name a sign, e.g. Rock" aria-label="New sign name">
+          <button id="addClass" class="btn small primary">Add</button>
+        </div>
+        <div id="classList" class="classes"></div>
+        <div class="row">
+          <button id="exportSigns" class="btn small">Export</button>
+          <button id="importSigns" class="btn small">Import</button>
+          <button id="clearSigns" class="btn small">Delete all</button>
+        </div>
+        <input id="signsFile" type="file" accept="application/json,.json" hidden>
+        <label class="check"><input id="signShortcuts" type="checkbox" checked> Signs with an action also work in the Hands tab</label>
+        <p class="muted">Record each sign for 2 seconds; move your hand a little while recording so it learns small changes. Hold a sign to run its action.</p>
+      </div>
+      <div class="card">
+        <h2>Fingerspelling</h2>
+        <label class="check"><input id="spell" type="checkbox"> Type with my signs (hold a sign about a second)</label>
+        <textarea id="spellText" rows="3" class="spelltext" placeholder="Letters you sign appear here"></textarea>
+        <div class="row">
+          <button id="spellPreset" class="btn small">Add A–Z, space and delete</button>
+          <button id="spellCopy" class="btn small">Copy text</button>
+          <button id="spellClear" class="btn small">Clear text</button>
+        </div>
+        <p class="muted">MediaPipe has no built-in sign-language model, so you teach it the letters: record each handshape once, then sign words. Static handshapes work best (letters like J and Z that move are hard).</p>
+      </div>
+    </section>
+
     <section id="panel-game" class="panel" hidden>
       <div class="card">
         <h2>Pick a game</h2>
@@ -303,6 +335,11 @@
         </select>
       </label>
       <p class="muted">Use Fastest on older laptops if tracking feels slow.</p>
+      <label class="check"><input id="handsFree" type="checkbox"> Hands-free control</label>
+      <div id="hfOpts" hidden>
+        <p class="muted">Move the cursor with your index finger (Hands and Train tabs) or your nose (Face tab). Pinch, or open your mouth, to click; rest at the top or bottom edge to scroll. Drawing pauses while this is on.</p>
+        <label class="check"><input id="hfDwell" type="checkbox" checked> Also click by holding still over a button</label>
+      </div>
       <button id="installBtn" class="btn small" hidden>Install as an app</button>
     </div>
 
@@ -310,7 +347,7 @@
       <summary>Keyboard shortcuts</summary>
       <dl>
         <dt>Space</dt><dd>Start or stop</dd>
-        <dt>1 – 5</dt><dd>Hands, body, face, scene, games</dd>
+        <dt>1 – 6</dt><dd>Hands, body, face, scene, train, games</dd>
         <dt>Enter</dt><dd>Play a round (game)</dd>
         <dt>D</dt><dd>Drawing on or off</dd>
         <dt>Z / Shift+Z</dt><dd>Undo, redo</dd>
@@ -327,6 +364,7 @@
     </details>
   </aside>
 </main>
+<div id="hfCursor" class="hfcursor" hidden aria-hidden="true"></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

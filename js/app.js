@@ -5,6 +5,8 @@ import { createBody } from './body.js';
 import { createFace } from './face.js';
 import { createGame } from './game.js';
 import { createScene } from './scene.js';
+import { createTrainer } from './trainer.js';
+import { createCursor } from './cursor.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video'), photo = $('photo'), freeze = $('freeze'), overlay = $('overlay'), inkCanvas = $('ink'), gameCanvas = $('game'), stage = $('stage');
@@ -14,7 +16,7 @@ const painter = createPainter(inkCanvas);
 // ---- Drawing UI state -------------------------------------------------------
 const draw = { on: true, with: 'pinch', shortcuts: false, tool: 'draw' };
 const ui = {
-  drawing: () => draw.on && modeId === 'hands',
+  drawing: () => draw.on && modeId === 'hands' && !cursor.on(),
   drawWith: () => draw.with,
   tool: () => draw.tool,
   toast,
@@ -24,8 +26,14 @@ const ui = {
   badge: (text) => { $('badge').hidden = !text || modeId !== 'hands'; $('badge').textContent = text; },
 };
 
+const cursor = createCursor({ toast: (t) => toast(t), mirrored: () => source === 'camera' });
 const modes = {
   hands: createHands(painter, ui), body: createBody(), face: createFace(),
+  train: createTrainer({
+    active: () => modeId, toast, mirrored: () => source === 'camera',
+    ensureLive: async () => { if (!running) await start(); return running; },
+    action: (a, name) => runAction(a, name),
+  }),
   scene: createScene({ mirrored: () => source === 'camera', still: () => !running, changed: () => { if (!running) runOnce(); } }),
   game: createGame({
     active: () => modeId === 'game',
@@ -35,11 +43,11 @@ const modes = {
   }),
 };
 // The game uses the hand model, so the two modes share one task.
-const MODEL_FOR = { hands: 'hands', body: 'body', face: 'face', scene: 'scene', game: () => modes.game.model() };
+const MODEL_FOR = { hands: 'hands', body: 'body', face: 'face', scene: 'scene', train: 'hands', game: () => modes.game.model() };
 const MODEL_OF = new Proxy({}, { get: (_, k) => (typeof MODEL_FOR[k] === 'function' ? MODEL_FOR[k]() : MODEL_FOR[k]) });
-const LABEL = { hands: 'hand and gesture', body: 'pose', face: 'face', scene: 'background and object', game: 'hand and gesture' };
-const LIVE = { hands: 'hands and gestures', body: 'body pose', face: 'face and expressions', scene: 'background and objects', game: 'your game moves' };
-const TITLE = { hands: 'Hands', body: 'Body', face: 'Face', scene: 'Scene', game: 'Games' };
+const LABEL = { hands: 'hand and gesture', body: 'pose', face: 'face', scene: 'background and object', train: 'hand and gesture', game: 'hand and gesture' };
+const LIVE = { hands: 'hands and gestures', body: 'body pose', face: 'face and expressions', scene: 'background and objects', train: 'your signs', game: 'your game moves' };
+const TITLE = { hands: 'Hands', body: 'Body', face: 'Face', scene: 'Scene', train: 'Train', game: 'Games' };
 const tasks = {};
 
 let V, fileset, du, modeId = 'hands';
@@ -230,6 +238,11 @@ function infer(src) {
     ctx.clearRect(0, 0, overlay.width, overlay.height);
     modes[modeId].render(res, { ctx, du, V, w: overlay.width, now, orig });
     modes[modeId].update(res);
+    const aspect = overlay.width / overlay.height;
+    if (modeId === 'hands' && $('signShortcuts').checked && modes.train.hasSigns()) modes.train.observe(res, aspect, now);
+    if (modeId === 'hands' || modeId === 'train') cursor.feed('hand', res, aspect, now);
+    else if (modeId === 'face') cursor.feed('face', res, aspect, now);
+    else cursor.hide();
     res.close?.();
   } catch (e) { console.error(e); setStatus(`Processing failed: ${e.message}`, true); }
   busy = false;
@@ -390,6 +403,26 @@ $('fitBtn').addEventListener('click', () => { painter.resetView(); painter.rende
 $('recBtn').addEventListener('click', toggleRecording);
 $('speed').addEventListener('change', () => { try { localStorage.setItem('vs-speed', $('speed').value); } catch {} });
 try { const sp = localStorage.getItem('vs-speed'); if (sp && SPEED[sp]) $('speed').value = sp; } catch {}
+// Actions that custom signs can trigger.
+function runAction(a, name) {
+  const done = {
+    color: () => ui.nextColor(),
+    undo: () => $('undo').click(),
+    clear: () => $('clearInk').click(),
+    draw: () => setDrawing(!draw.on),
+    snap: () => saveImage(),
+    record: () => toggleRecording(),
+    stop: () => stop(),
+  }[a];
+  if (!done) return;
+  done();
+  if (a !== 'snap' && a !== 'record') toast(`${name}: ${{ color: 'next colour', undo: 'undo', clear: 'cleared', draw: draw.on ? 'drawing on' : 'drawing off', stop: 'stopped' }[a]}`);
+}
+$('handsFree').addEventListener('change', () => {
+  $('hfOpts').hidden = !$('handsFree').checked;
+  if ($('handsFree').checked) { painter.liftAll(); toast(['hands', 'train', 'face'].includes(modeId) ? 'Hands-free on' : 'Hands-free works in the Hands, Face and Train tabs'); }
+  else cursor.hide();
+});
 $('resetReps').addEventListener('click', () => modes.body.reset());
 $('exercise').addEventListener('change', () => modes.body.reset());
 for (const id of ['targetReps', 'targetSets', 'restSecs']) $(id).addEventListener('change', () => modes.body.reset());
@@ -420,7 +453,7 @@ document.addEventListener('keydown', (e) => {
   }
   const act = {
     ' ': () => (running ? stop() : start()),
-    1: () => setMode('hands'), 2: () => setMode('body'), 3: () => setMode('face'), 4: () => setMode('scene'), 5: () => setMode('game'),
+    1: () => setMode('hands'), 2: () => setMode('body'), 3: () => setMode('face'), 4: () => setMode('scene'), 5: () => setMode('train'), 6: () => setMode('game'),
     d: () => setDrawing(!draw.on),
     z: () => $(e.shiftKey ? 'redo' : 'undo').click(),
     y: () => $('redo').click(),
