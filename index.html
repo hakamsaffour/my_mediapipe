@@ -8,6 +8,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f0e0d">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -23,6 +27,11 @@
     <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H15a5 5 0 0 1 0 10h-3.5"/></symbol>
     <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l4.5-4.5L15 5"/><path d="M19.5 9.5H9a5 5 0 0 0 0 10h3.5"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.2 6.5l.9 13h9.8l.9-13M10 10.5v5.5M14 10.5v5.5"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3.5v8"/><path d="M7 6.5a7 7 0 1 0 10 0"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></symbol>
+    <symbol id="i-shapes" viewBox="0 0 24 24"><circle cx="7.5" cy="8" r="4"/><path d="M13.5 13.5h7v7h-7zM4 20.5l3.5-6 3.5 6z"/></symbol>
+    <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></symbol>
   </defs>
 </svg>
@@ -41,6 +50,7 @@
   <div class="actions">
     <span id="pill" class="pill" data-state="idle"><i></i><span id="pillText">Ready</span></span>
     <button class="btn icon-btn" data-open title="Open a photo or video (O)" aria-label="Open a photo or video"><svg><use href="#i-open"/></svg></button>
+    <button id="recBtn" class="btn icon-btn rec" title="Record a video clip (R)" aria-label="Record a video clip" aria-pressed="false"><svg><use href="#i-rec"/></svg></button>
     <button id="startStop" class="btn primary" title="Start or stop (Space)"><svg><use href="#i-play"/></svg><span>Start</span></button>
     <input id="file" type="file" accept="image/*,video/*" hidden>
   </div>
@@ -74,6 +84,7 @@
       </div>
       <span id="badge" class="badge" hidden></span>
       <span id="pausedTag" class="paused" hidden>Paused</span>
+      <span id="toast" class="toast" hidden></span>
       <div class="empty">
         <svg viewBox="0 0 200 240" aria-hidden="true">
           <path d="M100 220L70 200 M70 200L48 175 M48 175L34 150 M34 150L24 128 M100 220L78 140 M78 140L72 100 M72 100L68 75 M68 75L65 52 M78 140L100 135 M100 135L100 92 M100 92L100 64 M100 64L100 38 M100 135L121 140 M121 140L126 100 M126 100L129 75 M129 75L132 54 M121 140L140 150 M100 220L140 150 M140 150L150 120 M150 120L156 100 M156 100L161 82"/>
@@ -90,23 +101,30 @@
     </div>
 
     <div id="toolbar" class="toolbar" role="toolbar" aria-label="Drawing tools">
-      <button id="drawToggle" class="tool wide on" aria-pressed="true" title="Turn drawing on or off (D)"><svg><use href="#i-pen"/></svg><span>Drawing on</span></button>
-      <span class="sep"></span>
-      <div id="swatches" class="swatches" role="radiogroup" aria-label="Colour"></div>
-      <span class="sep"></span>
-      <label class="size" title="Brush size ([ and ])"><span id="sizeDot" class="size-dot"></span><input id="size" type="range" min="2" max="40" value="10" aria-label="Brush size"></label>
-      <span class="sep"></span>
-      <div class="brushes" role="radiogroup" aria-label="Brush">
-        <button class="tool" data-brush="pen" aria-checked="true" role="radio" title="Pen"><svg><use href="#i-pen"/></svg></button>
-        <button class="tool" data-brush="marker" aria-checked="false" role="radio" title="Marker"><svg><use href="#i-marker"/></svg></button>
-        <button class="tool" data-brush="neon" aria-checked="false" role="radio" title="Neon"><svg><use href="#i-neon"/></svg></button>
-        <button class="tool" data-brush="eraser" aria-checked="false" role="radio" title="Eraser"><svg><use href="#i-eraser"/></svg></button>
+      <div class="tgroup">
+        <button id="drawToggle" class="tool wide on" aria-pressed="true" title="Turn drawing on or off (D)"><svg><use href="#i-power"/></svg><span>Drawing on</span></button>
+        <div class="brushes" role="radiogroup" aria-label="Tool">
+          <button class="tool" data-tool="draw" role="radio" aria-checked="true" title="Draw tool (B)"><svg><use href="#i-pen"/></svg></button>
+          <button class="tool" data-tool="move" role="radio" aria-checked="false" title="Move tool: pinch a stroke to pick it up (M)"><svg><use href="#i-move"/></svg></button>
+        </div>
+        <button id="smartBtn" class="tool" aria-pressed="false" title="Smart shapes: rough lines, circles, rectangles and triangles snap clean (G)"><svg><use href="#i-shapes"/></svg></button>
+        <button id="fitBtn" class="tool" title="Reset zoom and rotation (F)" aria-label="Reset view" hidden><svg><use href="#i-fit"/></svg></button>
+        <span class="sep"></span>
+        <button id="undo" class="tool" title="Undo (Z)" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
+        <button id="redo" class="tool" title="Redo (Shift+Z)" aria-label="Redo"><svg><use href="#i-redo"/></svg></button>
+        <button id="clearInk" class="tool" title="Clear (C)" aria-label="Clear drawing"><svg><use href="#i-trash"/></svg></button>
+        <button id="saveImg" class="tool wide accent" title="Save as image (S)"><svg><use href="#i-save"/></svg><span>Save</span></button>
       </div>
-      <span class="sep"></span>
-      <button id="undo" class="tool" title="Undo (Z)" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
-      <button id="redo" class="tool" title="Redo (Shift+Z)" aria-label="Redo"><svg><use href="#i-redo"/></svg></button>
-      <button id="clearInk" class="tool" title="Clear (C)" aria-label="Clear drawing"><svg><use href="#i-trash"/></svg></button>
-      <button id="saveImg" class="tool wide accent" title="Save as image (S)"><svg><use href="#i-save"/></svg><span>Save</span></button>
+      <div class="tgroup">
+        <div id="swatches" class="swatches" role="radiogroup" aria-label="Colour"></div>
+        <label class="size" title="Brush size ([ and ])"><span id="sizeDot" class="size-dot"></span><input id="size" type="range" min="2" max="40" value="10" aria-label="Brush size"></label>
+        <div class="brushes" role="radiogroup" aria-label="Brush">
+          <button class="tool" data-brush="pen" aria-checked="true" role="radio" title="Pen"><svg><use href="#i-pen"/></svg></button>
+          <button class="tool" data-brush="marker" aria-checked="false" role="radio" title="Marker"><svg><use href="#i-marker"/></svg></button>
+          <button class="tool" data-brush="neon" aria-checked="false" role="radio" title="Neon"><svg><use href="#i-neon"/></svg></button>
+          <button class="tool" data-brush="eraser" aria-checked="false" role="radio" title="Eraser"><svg><use href="#i-eraser"/></svg></button>
+        </div>
+      </div>
     </div>
     <p id="status" class="status" role="status">Starting…</p>
   </section>
@@ -127,6 +145,11 @@
           <span>Steadiness <b id="smoothVal" class="num">60%</b></span>
           <input id="smooth" type="range" min="0" max="100" value="60">
         </label>
+        <ul class="how">
+          <li><b>Two hands pinching</b> zoom, rotate and move the board</li>
+          <li><b>Move tool</b>: pinch a stroke to pick it up, open to drop it</li>
+          <li><b>Smart shapes</b>: draw a rough circle, box, triangle or line</li>
+        </ul>
         <label class="check"><input id="shortcuts" type="checkbox"> Gesture shortcuts</label>
         <ul class="how">
           <li>Hold <b>Victory</b> to change colour</li>
@@ -200,6 +223,19 @@
       </div>
     </section>
 
+    <div class="card">
+      <h2>Settings</h2>
+      <label class="field"><span>Speed</span>
+        <select id="speed">
+          <option value="quality">Best quality (full resolution)</option>
+          <option value="balanced" selected>Balanced (640 px input)</option>
+          <option value="fast">Fastest (480 px, every other frame)</option>
+        </select>
+      </label>
+      <p class="muted">Use Fastest on older laptops if tracking feels slow.</p>
+      <button id="installBtn" class="btn small" hidden>Install as an app</button>
+    </div>
+
     <details class="card keys">
       <summary>Keyboard shortcuts</summary>
       <dl>
@@ -211,6 +247,10 @@
         <dt>C</dt><dd>Clear drawing</dd>
         <dt>[ ]</dt><dd>Brush size</dd>
         <dt>S</dt><dd>Save image</dd>
+        <dt>B / M</dt><dd>Draw tool, move tool</dd>
+        <dt>G</dt><dd>Smart shapes on or off</dd>
+        <dt>F</dt><dd>Reset zoom and rotation</dd>
+        <dt>R</dt><dd>Record or stop a video clip</dd>
         <dt>O</dt><dd>Open a photo or video</dd>
       </dl>
       <p class="muted">Models load from <span id="assets">–</span>.</p>

@@ -81,8 +81,9 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .empty .row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:8px}
 .empty .hint{font-size:13px;color:#8f8680}
 
-.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 12px;background:var(--device-2);border-top:1px solid var(--device-line);color:var(--device-ink)}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 14px;padding:10px 12px;background:var(--device-2);border-top:1px solid var(--device-line);color:var(--device-ink)}
 .toolbar[hidden]{display:none}
+.tgroup{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .sep{width:1px;height:26px;background:var(--device-line);margin:0 2px}
 .tool{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:44px;height:44px;padding:0 10px;border-radius:10px;border:1px solid transparent;background:none;color:var(--device-ink);font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .tool:hover{background:rgba(255,255,255,.07)}
@@ -104,8 +105,16 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 .status{margin:0;padding:9px 14px;font-size:13px;color:#a69d96;background:var(--device);border-top:1px solid var(--device-line)}
 .status.err{color:#fda4af}
 @container (max-width:980px){.tool.wide span{display:none}.tool.wide{padding:0 10px}}
-#saveImg{margin-left:auto}
-@media(max-width:640px){.sep{display:none}#saveImg{margin-left:0}.toolbar{justify-content:center}.tool.wide span{display:none}.toolbar .size input{width:80px}}
+@media(max-width:640px){.sep{display:none}.toolbar{justify-content:center}.tool.wide span{display:none}.toolbar .size input{width:80px}}
+
+/* Toast, recording */
+.toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);padding:8px 16px;border-radius:999px;background:rgba(15,14,13,.8);color:#fff;font-size:14px;font-weight:600;z-index:4;white-space:nowrap;animation:toast 2s ease forwards}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,8px)}12%,80%{opacity:1;transform:translate(-50%,0)}100%{opacity:0}}
+.btn.rec svg{color:var(--rose)}
+.btn.rec[aria-pressed=true]{background:var(--rose);border-color:var(--rose)}
+.btn.rec[aria-pressed=true] svg{color:#fff;animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.3}}
+.tool[aria-pressed=true]{background:rgba(20,184,166,.16);border-color:rgba(20,184,166,.5);color:#5eead4}
 
 /* Game layers */
 .ghud{position:absolute;inset:12px 12px auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:10px;pointer-events:none;z-index:2}

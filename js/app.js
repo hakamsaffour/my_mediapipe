@@ -11,13 +11,15 @@ const ctx = overlay.getContext('2d');
 const painter = createPainter(inkCanvas);
 
 // ---- Drawing UI state -------------------------------------------------------
-const draw = { on: true, with: 'pinch', shortcuts: false };
+const draw = { on: true, with: 'pinch', shortcuts: false, tool: 'draw' };
 const ui = {
   drawing: () => draw.on && modeId === 'hands',
   drawWith: () => draw.with,
+  tool: () => draw.tool,
+  toast,
   shortcuts: () => draw.shortcuts,
   nextColor: () => setColor(COLORS[(COLORS.indexOf(painter.opts.color) + 1) % COLORS.length]),
-  changed: () => { $('undo').disabled = !painter.canUndo(); $('redo').disabled = !painter.canRedo(); },
+  changed: () => { $('undo').disabled = !painter.canUndo(); $('redo').disabled = !painter.canRedo(); $('fitBtn').hidden = !painter.viewChanged(); },
   badge: (text) => { $('badge').hidden = !text || modeId !== 'hands'; $('badge').textContent = text; },
 };
 
@@ -39,7 +41,16 @@ const tasks = {};
 let V, fileset, du, modeId = 'hands';
 let source = null;   // 'camera' | 'video' | 'photo' | null
 let running = false; // frames are being processed
+const rec = { canvas: document.createElement('canvas'), recorder: null, chunks: [], start: 0, raf: 0 };
 let stream = null, lastTs = 0, lastVideoTime = -1, fps = 0, lastFrame = 0, busy = false;
+
+let toastTimer = 0;
+function toast(text) {
+  const el = $('toast');
+  el.hidden = true; void el.offsetWidth; // restart the animation
+  el.textContent = text; el.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 2000);
+}
 
 const setStatus = (t, err = false) => { $('status').textContent = t; $('status').classList.toggle('err', err); };
 
@@ -173,7 +184,7 @@ function refresh() {
   b.classList.toggle('stop', running);
   const state = running ? 'live' : source && source !== 'photo' ? 'paused' : 'idle';
   $('pill').dataset.state = state;
-  $('pillText').textContent = { live: 'Live', paused: 'Paused', idle: source === 'photo' ? 'Photo' : 'Ready' }[state];
+  if (!rec.recorder) $('pillText').textContent = { live: 'Live', paused: 'Paused', idle: source === 'photo' ? 'Photo' : 'Ready' }[state];
   stage.classList.toggle('running', running);
   $('pausedTag').hidden = state !== 'paused';
   if (!tasks[MODEL_OF[modeId]]) return;
@@ -184,10 +195,25 @@ function refresh() {
 }
 
 // ---- Inference loop ---------------------------------------------------------
+// Speed setting: the model sees a downscaled copy of the frame (landmarks are normalised,
+// so nothing else changes), and "fast" skips every other frame.
+const small = document.createElement('canvas'), sctx = small.getContext('2d');
+const SPEED = { quality: { max: 0, skip: 1 }, balanced: { max: 640, skip: 1 }, fast: { max: 480, skip: 2 } };
+let frameNo = 0;
+function scaled(src) {
+  const sp = SPEED[$('speed').value];
+  const w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
+  if (!sp.max || w <= sp.max) return src;
+  small.width = sp.max; small.height = Math.round((h / w) * sp.max);
+  sctx.drawImage(src, 0, 0, small.width, small.height);
+  return small;
+}
+
 function infer(src) {
   const task = tasks[MODEL_OF[modeId]];
   if (!task || busy) return;
   busy = true;
+  src = scaled(src);
   const now = performance.now();
   const ts = Math.max(now, lastTs + 1); lastTs = ts;
   try {
@@ -211,7 +237,7 @@ function runOnce() {
 function loop(t) {
   if (running && (source === 'camera' || source === 'video') && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
     lastVideoTime = video.currentTime;
-    infer(video);
+    if (++frameNo % SPEED[$('speed').value].skip === 0) infer(video);
     if (lastFrame) fps = fps * 0.9 + (1000 / (t - lastFrame)) * 0.1;
     lastFrame = t;
     $('fps').textContent = fps.toFixed(0);
@@ -269,6 +295,67 @@ function saveImage() {
   }, 'image/png');
 }
 
+// ---- Recording: composite everything on screen into one canvas and record it ----
+function compositeFrame() {
+  const c = rec.canvas, x = c.getContext('2d');
+  c.width = overlay.width || 1280; c.height = overlay.height || 720;
+  x.save();
+  x.fillStyle = '#0f0e0d'; x.fillRect(0, 0, c.width, c.height);
+  if (source === 'camera') { x.translate(c.width, 0); x.scale(-1, 1); } // record what you see
+  const base = source === 'photo' ? photo : source === 'camera' && !freeze.hidden ? freeze : source ? video : null;
+  if (base) x.drawImage(base, 0, 0, c.width, c.height);
+  for (const el of document.querySelectorAll('#stage > canvas:not(#freeze)')) if (!el.hidden && el.width) x.drawImage(el, 0, 0, c.width, c.height);
+  x.restore();
+  rec.raf = requestAnimationFrame(compositeFrame);
+  const secs = Math.floor((performance.now() - rec.start) / 1000);
+  $('pillText').textContent = `Rec ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+}
+function toggleRecording() {
+  if (rec.recorder) { rec.recorder.stop(); return; }
+  if (!rec.canvas.captureStream || !window.MediaRecorder) { toast('Recording is not supported in this browser'); return; }
+  const type = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find((t) => MediaRecorder.isTypeSupported(t));
+  compositeFrame();
+  rec.start = performance.now(); rec.chunks = [];
+  try { rec.recorder = new MediaRecorder(rec.canvas.captureStream(30), type ? { mimeType: type, videoBitsPerSecond: 6e6 } : undefined); }
+  catch (e) { cancelAnimationFrame(rec.raf); toast('Recording could not start'); return; }
+  rec.recorder.ondataavailable = (e) => e.data.size && rec.chunks.push(e.data);
+  rec.recorder.onstop = () => {
+    cancelAnimationFrame(rec.raf);
+    const blob = new Blob(rec.chunks, { type: rec.recorder.mimeType || 'video/webm' });
+    rec.recorder = null;
+    $('recBtn').setAttribute('aria-pressed', 'false');
+    refresh();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `vision-studio-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.${blob.type.includes('mp4') ? 'mp4' : 'webm'}`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast('Saved your video clip');
+  };
+  rec.recorder.start(500);
+  $('recBtn').setAttribute('aria-pressed', 'true');
+  toast('Recording… press R or the button again to stop');
+}
+
+// ---- Install as an app (PWA) ----
+let installEvent = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; $('installBtn').hidden = false; });
+$('installBtn').addEventListener('click', async () => { if (!installEvent) return; installEvent.prompt(); await installEvent.userChoice; installEvent = null; $('installBtn').hidden = true; });
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {}); // refused inside sandboxed frames; the app works without it
+}
+
+function setTool(t) {
+  draw.tool = t;
+  for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-checked', b.dataset.tool === t);
+  if (t === 'draw') painter.deselect();
+  painter.liftAll();
+}
+function setSmart(on) {
+  painter.opts.smart = on;
+  $('smartBtn').setAttribute('aria-pressed', on);
+  toast(on ? 'Smart shapes on' : 'Smart shapes off');
+}
+
 $('swatches').innerHTML = COLORS.map((c, i) =>
   `<button class="swatch" role="radio" data-color="${c}" style="--c:${c}" aria-label="Colour ${i + 1}" aria-checked="${i === 0}"></button>`).join('');
 
@@ -289,6 +376,12 @@ $('undo').addEventListener('click', () => { painter.undo(); painter.render(); ui
 $('redo').addEventListener('click', () => { painter.redo(); painter.render(); ui.changed(); });
 $('clearInk').addEventListener('click', () => { painter.clear(); painter.render(); ui.changed(); });
 $('saveImg').addEventListener('click', saveImage);
+for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('click', () => setTool(b.dataset.tool));
+$('smartBtn').addEventListener('click', () => setSmart(!painter.opts.smart));
+$('fitBtn').addEventListener('click', () => { painter.resetView(); painter.render(); ui.changed(); });
+$('recBtn').addEventListener('click', toggleRecording);
+$('speed').addEventListener('change', () => { try { localStorage.setItem('vs-speed', $('speed').value); } catch {} });
+try { const sp = localStorage.getItem('vs-speed'); if (sp && SPEED[sp]) $('speed').value = sp; } catch {}
 $('resetReps').addEventListener('click', () => modes.body.reset());
 $('exercise').addEventListener('change', () => modes.body.reset());
 $('mesh').addEventListener('change', () => { if (!running) runOnce(); });
@@ -311,6 +404,11 @@ document.addEventListener('keydown', (e) => {
     y: () => $('redo').click(),
     c: () => $('clearInk').click(),
     s: () => saveImage(),
+    b: () => setTool('draw'),
+    m: () => setTool('move'),
+    g: () => setSmart(!painter.opts.smart),
+    f: () => $('fitBtn').click(),
+    r: () => toggleRecording(),
     o: () => $('file').click(),
     '[': () => setSize(painter.opts.size - 2),
     ']': () => setSize(painter.opts.size + 2),

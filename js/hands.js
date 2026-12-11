@@ -69,50 +69,74 @@ export function createHands(painter, ui) {
       const s = w / 640, H = ctx.canvas.height, aspect = w / H;
       const D = (a, b) => Math.hypot((a.x - b.x) * aspect, a.y - b.y);
       const trackList = assign(res.landmarks, now, aspect);
-      const cursors = [];
 
-      res.landmarks.forEach((lm, i) => {
+      // Pass 1: where each hand's pen is, whether it pinches, whether it wants to draw.
+      const hands = res.landmarks.map((lm, i) => {
         const t = trackList[i];
         const g = res.gestures[i]?.[0]?.categoryName ?? 'None';
         const color = HAND_COLORS[i % 2];
         du.drawConnectors(lm, V.GestureRecognizer.HAND_CONNECTIONS, { color: 'rgba(255,255,255,.7)', lineWidth: 2.5 * s });
         du.drawLandmarks(lm, { color, fillColor: color, lineWidth: 0, radius: 3 * s });
-
-        // Where the pen is and whether the hand says "down".
         const palm = Math.max(D(lm[0], lm[9]), 1e-3);
+        const ratio = D(lm[4], lm[8]) / palm;
+        t.pinched = t.pinched ? ratio < PINCH_OFF : ratio < PINCH_ON;
         let tip, want;
-        if (ui.drawWith() === 'pinch') {
-          const ratio = D(lm[4], lm[8]) / palm;
-          t.pinched = t.pinched ? ratio < PINCH_OFF : ratio < PINCH_ON;
+        if (ui.drawWith() === 'pinch' || ui.tool() === 'move') {
           tip = { x: (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 };
           want = t.pinched;
         } else {
           const ext = (tipI, pipI) => D(lm[tipI], lm[0]) > D(lm[pipI], lm[0]) * 1.12;
-          const pointing = ext(8, 6) && !ext(12, 10) && !ext(16, 14);
           tip = lm[8];
-          want = pointing || g === 'Pointing_Up';
+          want = (ext(8, 6) && !ext(12, 10) && !ext(16, 14)) || g === 'Pointing_Up';
         }
-        const p = painter.smooth(t.id, tip, now);
-        const on = ui.drawing();
+        t.gesture = g;
+        return { t, g, p: painter.smooth(t.id, tip, now), want };
+      });
+      const on = ui.drawing();
 
+      // Two hands pinching: zoom, rotate and pan the board instead of drawing.
+      const pinchers = hands.filter((h) => h.t.pinched);
+      if (on && pinchers.length >= 2) {
+        for (const h of hands) { if (h.t.down) { painter.lift(h.t.id); h.t.down = false; } }
+        painter.deselect();
+        if (!painter.viewing()) painter.beginView(pinchers[0].p, pinchers[1].p);
+        else painter.updateView(pinchers[0].p, pinchers[1].p);
+      } else if (painter.viewing()) painter.endView();
+
+      for (const h of hands) {
+        const { t, g, p, want } = h;
+        if (painter.viewing()) { h.mode = 'view'; continue; }
+        if (on && ui.tool() === 'move') {
+          // Move tool: pinch near a stroke to pick it up, open the hand to drop it.
+          if (t.down) { t.down = false; painter.lift(t.id); }
+          if (want && !t.grabbing && !t.grabTried) { t.grabTried = true; t.grabbing = painter.grab(p); }
+          else if (want && t.grabbing) painter.drag(p);
+          else if (!want) { if (t.grabbing) painter.release(); t.grabbing = false; t.grabTried = false; }
+          h.mode = t.grabbing ? 'grab' : 'hover';
+          continue;
+        }
         if (on && want) { t.down = true; t.upAt = 0; painter.draw(t.id, p); }
         else if (t.down) {
           t.upAt ||= now;
-          if (!on || now - t.upAt > UP_GRACE_MS) { t.down = false; painter.lift(t.id); }
+          if (!on || now - t.upAt > UP_GRACE_MS) {
+            t.down = false;
+            const shape = painter.lift(t.id);
+            if (shape) ui.toast(`Smart shape: ${shape}`);
+          }
         }
 
         // Optional gesture shortcuts: hold Victory to change colour, hold Thumb down to clear.
-        let progress = 0;
+        h.progress = 0;
         if (ui.shortcuts() && on && !t.down) {
           const v = hold(t, 'v', g === 'Victory', now, 800);
           const c = hold(t, 'c', g === 'Thumb_Down', now, 1500);
-          progress = Math.max(v, c);
+          h.progress = Math.max(v, c);
           if (now > cooldown && v >= 1) { ui.nextColor(); cooldown = now + 1200; delete t.held.v; }
           if (now > cooldown && c >= 1) { painter.clear(); cooldown = now + 1500; delete t.held.c; }
         }
-        t.gesture = g;
-        cursors.push({ ...p, down: on && t.down, progress });
-      });
+        h.mode = t.down ? 'down' : 'up';
+      }
+      const cursors = hands.map((h) => ({ ...h.p, down: h.mode === 'down', mode: h.mode, progress: h.progress || 0 }));
 
       // Cursor: brush-coloured ring, filled while the pen is down, with a hold-progress arc.
       if (ui.drawing()) {
@@ -122,6 +146,11 @@ export function createHands(painter, ui) {
           ctx.save();
           ctx.lineWidth = 2.5 * s; ctx.strokeStyle = '#fff';
           ctx.fillStyle = painter.opts.brush === 'eraser' ? 'rgba(255,255,255,.4)' : painter.opts.color;
+          if (c.mode === 'view' || c.mode === 'grab' || c.mode === 'hover') {
+            ctx.strokeStyle = c.mode === 'hover' ? 'rgba(255,255,255,.8)' : '#fde047';
+            ctx.setLineDash(c.mode === 'hover' ? [4 * s, 4 * s] : []);
+            ctx.beginPath(); ctx.arc(x, y, 12 * s, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); continue;
+          }
           ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
           if (c.down) { ctx.shadowColor = painter.opts.color; ctx.shadowBlur = 18 * s; ctx.fill(); ctx.shadowBlur = 0; }
           ctx.stroke();
@@ -149,11 +178,13 @@ export function createHands(painter, ui) {
         }
         lastGesture[i] = g.categoryName;
         const pct = Math.round(g.score * 100);
-        const pen = this.trackList?.[i]?.down;
+        const tr = this.trackList?.[i];
+        const pen = tr?.down;
+        const penText = painter.viewing() ? 'Zooming' : tr?.grabbing ? 'Holding' : pen ? 'Pen down' : 'Pen up';
         return `<div class="hand" style="--c:${HAND_COLORS[i % 2]}">
           <span class="dot"></span><span class="side">${esc(side)}</span>
           <b>${esc(NAMES[g.categoryName] ?? g.categoryName)}</b>
-          <span class="pen${pen ? ' down' : ''}">${pen ? 'Pen down' : 'Pen up'}</span>
+          <span class="pen${pen || tr?.grabbing || painter.viewing() ? ' down' : ''}">${penText}</span>
           <i class="conf" style="width:${pct}%"></i></div>`;
       });
       for (let i = res.landmarks.length; i < 2; i++) lastGesture[i] = '';
