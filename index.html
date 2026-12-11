@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vision studio</title>
+<meta name="claude:search" content="A browser computer-vision studio built on Google MediaPipe. Point it at a webcam, photo or video to see hand landmarks and gesture recognition with air drawing, body pose tracking with an exercise rep counter, or a face mesh with expression scores. Landmark overlays in teal and claret on a dark stage beside a pale pink control panel.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="band top">
+  <h1>Vision studio</h1>
+  <p>Hand gestures, body pose and face tracking with Google MediaPipe, running entirely in your browser. Nothing you show it leaves this page.</p>
+</header>
+
+<main class="band work">
+  <section class="stagewrap">
+    <div id="stage" class="stage">
+      <video id="video" playsinline muted hidden></video>
+      <img id="photo" alt="Your uploaded photo" hidden>
+      <canvas id="ink"></canvas>
+      <canvas id="overlay"></canvas>
+      <div class="empty">
+        <svg viewBox="0 0 200 240" aria-hidden="true">
+          <path d="M100 220L70 200 M70 200L48 175 M48 175L34 150 M34 150L24 128 M100 220L78 140 M78 140L72 100 M72 100L68 75 M68 75L65 52 M78 140L100 135 M100 135L100 92 M100 92L100 64 M100 64L100 38 M100 135L121 140 M121 140L126 100 M126 100L129 75 M129 75L132 54 M121 140L140 150 M100 220L140 150 M140 150L150 120 M150 120L156 100 M156 100L161 82"/>
+          <g><circle cx="100" cy="220" r="4.5"/><circle cx="70" cy="200" r="4.5"/><circle cx="48" cy="175" r="4.5"/><circle cx="34" cy="150" r="4.5"/><circle cx="24" cy="128" r="6"/><circle cx="78" cy="140" r="4.5"/><circle cx="72" cy="100" r="4.5"/><circle cx="68" cy="75" r="4.5"/><circle cx="65" cy="52" r="6"/><circle cx="100" cy="135" r="4.5"/><circle cx="100" cy="92" r="4.5"/><circle cx="100" cy="64" r="4.5"/><circle cx="100" cy="38" r="6"/><circle cx="121" cy="140" r="4.5"/><circle cx="126" cy="100" r="4.5"/><circle cx="129" cy="75" r="4.5"/><circle cx="132" cy="54" r="6"/><circle cx="140" cy="150" r="4.5"/><circle cx="150" cy="120" r="4.5"/><circle cx="156" cy="100" r="4.5"/><circle cx="161" cy="82" r="6"/></g>
+        </svg>
+        <p>Start your camera, or open a photo or video of people. You can also drop a file here.</p>
+        <div class="row">
+          <button class="btn primary" data-camera>Start camera</button>
+          <button class="btn ghost" data-open>Open photo or video</button>
+        </div>
+      </div>
+    </div>
+    <p id="status" class="status" role="status">Starting…</p>
+  </section>
+
+  <aside class="side">
+    <div class="tabs" role="tablist" aria-label="What to track">
+      <button role="tab" data-mode="hands" aria-selected="true">Hands</button>
+      <button role="tab" data-mode="body" aria-selected="false">Body</button>
+      <button role="tab" data-mode="face" aria-selected="false">Face</button>
+    </div>
+    <div class="row src">
+      <button class="btn" data-camera>Camera</button>
+      <button class="btn" data-open>Photo or video</button>
+      <input id="file" type="file" accept="image/*,video/*" hidden>
+    </div>
+    <dl class="stats">
+      <div><dt>Frames per second</dt><dd id="fps" class="num">0</dd></div>
+      <div><dt>Inference</dt><dd id="ms" class="num">–</dd></div>
+      <div><dt>Runs on</dt><dd id="delegate">–</dd></div>
+      <div><dt>Models from</dt><dd id="assets">–</dd></div>
+    </dl>
+
+    <section id="panel-hands" class="panel">
+      <h2>Hands in view</h2>
+      <div id="handCards"><p class="muted">No hands in view yet.</p></div>
+      <h2>Air drawing</h2>
+      <label class="check"><input id="airDraw" type="checkbox" checked> Draw with your index finger</label>
+      <ul class="how">
+        <li><b>Pointing up</b> draws</li>
+        <li><b>Victory</b> changes colour <span id="inkSwatch" class="swatch"></span></li>
+        <li><b>Open palm</b> held for a second clears</li>
+      </ul>
+      <button id="clearInk" class="btn ghost small">Clear drawing</button>
+      <h2>Recent gestures</h2>
+      <ol id="gestureLog" class="log"><li class="muted">Gestures you make will be listed here.</li></ol>
+    </section>
+
+    <section id="panel-body" class="panel" hidden>
+      <h2>Rep counter</h2>
+      <label class="field">Exercise
+        <select id="exercise">
+          <option value="squat">Squats</option>
+          <option value="curl">Bicep curls</option>
+          <option value="raise">Lateral raises</option>
+        </select>
+      </label>
+      <div class="reps"><span id="reps" class="num">0</span><span>reps</span></div>
+      <p id="phase" class="phase">Get into the start position</p>
+      <div class="meter" aria-hidden="true"><i id="depth"></i></div>
+      <p class="meta"><span id="jointName">Joint angle</span> <b id="jointAngle" class="num">–</b></p>
+      <p id="poseHint" class="muted">Step back so your whole body fits in the frame.</p>
+      <button id="resetReps" class="btn ghost small">Reset count</button>
+    </section>
+
+    <section id="panel-face" class="panel" hidden>
+      <h2>Expressions</h2>
+      <div id="expressions" class="tags"><p class="muted">No face in view yet.</p></div>
+      <label class="check"><input id="mesh" type="checkbox" checked> Show the full 478-point mesh</label>
+      <h2>Strongest blendshapes</h2>
+      <div id="shapes" class="bars"></div>
+    </section>
+    <p class="keys">Keys 1, 2 and 3 switch between hands, body and face.</p>
+  </aside>
+</main>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

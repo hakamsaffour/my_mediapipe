@@ -1,0 +1,11 @@
+{
+  "name": "mediapipe-vision-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Real-time hand gesture, body pose and face tracking in the browser with Google MediaPipe Tasks for Web.",
+  "scripts": {
+    "setup": "bash scripts/fetch-assets.sh",
+    "start": "npx --yes http-server -c-1 -p 8080 ."
+  },
+  "license": "Apache-2.0"
+}
