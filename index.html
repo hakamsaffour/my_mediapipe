@@ -45,7 +45,7 @@
     <button role="tab" data-mode="hands" aria-selected="true">Hands</button>
     <button role="tab" data-mode="body" aria-selected="false">Body</button>
     <button role="tab" data-mode="face" aria-selected="false">Face</button>
-    <button role="tab" data-mode="game" aria-selected="false">Game</button>
+    <button role="tab" data-mode="game" aria-selected="false">Games</button>
   </div>
   <div class="actions">
     <span id="pill" class="pill" data-state="idle"><i></i><span id="pillText">Ready</span></span>
@@ -66,14 +66,14 @@
       <canvas id="overlay"></canvas>
       <canvas id="game" hidden></canvas>
       <div id="gameHud" class="ghud" hidden>
-        <div class="gscore"><span id="gScore" class="num">0</span><small>points</small></div>
+        <div id="gLeft" class="gscore"></div>
         <span id="gCombo" class="gcombo" hidden></span>
-        <div class="gtime"><span id="gTime" class="num">60s</span><span class="track"><i id="gTimeBar"></i></span></div>
+        <div id="gRight" class="gtime"></div>
       </div>
       <div id="gameScreen" class="gscreen" hidden>
         <div class="gcard">
-          <h2 id="gTitle">Bubble pop</h2>
-          <p id="gText">Pop the bubbles with your index fingertips before they float away. Gold bubbles are worth 5, quick pops build a combo, and bombs cost you 5.</p>
+          <h2 id="gTitle">Games</h2>
+          <p id="gText"></p>
           <button id="gPlay" class="btn primary"><svg><use href="#i-play"/></svg><span>Play</span></button>
           <p class="gsmall" id="gHands">Show your hands to the camera</p>
         </div>
@@ -199,27 +199,31 @@
 
     <section id="panel-game" class="panel" hidden>
       <div class="card">
-        <h2>Bubble pop</h2>
-        <div class="best"><span>Best score</span><b id="gBest" class="num">0</b></div>
-        <label class="field"><span>Difficulty</span>
+        <h2>Pick a game</h2>
+        <div id="gameList" class="glist" role="radiogroup" aria-label="Game"></div>
+      </div>
+      <div class="card">
+        <h2 id="gameName">Game</h2>
+        <div id="bestRow" class="best"><span>Best score</span><b id="gBest" class="num">0</b></div>
+        <label id="levelRow" class="field"><span>Difficulty</span>
           <select id="level">
             <option value="easy">Easy</option>
             <option value="normal" selected>Normal</option>
             <option value="hard">Hard</option>
           </select>
         </label>
+        <label id="instrumentRow" class="field" hidden><span>Instrument</span>
+          <select id="instrument">
+            <option value="piano">Piano</option>
+            <option value="marimba">Marimba</option>
+            <option value="drums">Drum pads</option>
+          </select>
+        </label>
+        <label id="twoPlayerRow" class="check"><input id="twoPlayer" type="checkbox"> Two players (split screen)</label>
         <label class="check"><input id="sound" type="checkbox" checked> Sound effects</label>
-      </div>
-      <div class="card">
-        <h2>How to play</h2>
-        <ul class="how rules">
-          <li><span class="b b1"></span>Bubbles: 1 point each</li>
-          <li><span class="b b2"></span>Gold bubbles: 5 points, and they rise faster</li>
-          <li><span class="b b3"></span>Bombs: minus 5 and your combo resets</li>
-          <li>Pop within a second of the last one to build a combo. Every 4 in a row adds ×1, up to ×5.</li>
-          <li>Rounds last 60 seconds and speed up as they go. Use both hands.</li>
-        </ul>
-        <p class="muted">Stand about an arm's length from the camera with your hands in view.</p>
+        <h2 class="sub2">How to play</h2>
+        <ul id="gameRules" class="how rules"></ul>
+        <p class="muted">Stand about an arm's length from the camera with your hands (or face) in view.</p>
       </div>
     </section>
 
@@ -240,7 +244,7 @@
       <summary>Keyboard shortcuts</summary>
       <dl>
         <dt>Space</dt><dd>Start or stop</dd>
-        <dt>1 2 3 4</dt><dd>Hands, body, face, game</dd>
+        <dt>1 2 3 4</dt><dd>Hands, body, face, games</dd>
         <dt>Enter</dt><dd>Play a round (game)</dd>
         <dt>D</dt><dd>Drawing on or off</dd>
         <dt>Z / Shift+Z</dt><dd>Undo, redo</dd>

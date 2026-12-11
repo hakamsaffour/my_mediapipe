@@ -1,8 +1,9 @@
 // Offline support. App files: network first (so updates arrive), cache as fallback.
 // MediaPipe runtime and models (versioned CDN and model bucket URLs): cache first.
-const APP = 'vs-app-v4', ASSETS = 'vs-assets-v1';
+const APP = 'vs-app-v5', ASSETS = 'vs-assets-v1';
 const SHELL = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'icons/icon-192.png',
-  'js/app.js', 'js/config.js', 'js/painter.js', 'js/hands.js', 'js/body.js', 'js/face.js', 'js/game.js'];
+  'js/app.js', 'js/config.js', 'js/painter.js', 'js/hands.js', 'js/body.js', 'js/face.js', 'js/game.js',
+  'js/games/bubble.js', 'js/games/slice.js', 'js/games/piano.js', 'js/games/racer.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(APP).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

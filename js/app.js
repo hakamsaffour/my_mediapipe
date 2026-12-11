@@ -29,13 +29,15 @@ const modes = {
     active: () => modeId === 'game',
     mirrored: () => source === 'camera',
     ensureLive: async () => { if (!running) await start(); return running; },
+    modelChanged: () => { if (modeId === 'game') setMode('game'); },
   }),
 };
 // The game uses the hand model, so the two modes share one task.
-const MODEL_OF = { hands: 'hands', game: 'hands', body: 'body', face: 'face' };
+const MODEL_FOR = { hands: 'hands', body: 'body', face: 'face', game: () => modes.game.model() };
+const MODEL_OF = new Proxy({}, { get: (_, k) => (typeof MODEL_FOR[k] === 'function' ? MODEL_FOR[k]() : MODEL_FOR[k]) });
 const LABEL = { hands: 'hand and gesture', body: 'pose', face: 'face', game: 'hand and gesture' };
-const LIVE = { hands: 'hands and gestures', body: 'body pose', face: 'face and expressions', game: 'your fingertips' };
-const TITLE = { hands: 'Hands', body: 'Body', face: 'Face', game: 'Bubble pop' };
+const LIVE = { hands: 'hands and gestures', body: 'body pose', face: 'face and expressions', game: 'your game moves' };
+const TITLE = { hands: 'Hands', body: 'Body', face: 'Face', game: 'Games' };
 const tasks = {};
 
 let V, fileset, du, modeId = 'hands';
