@@ -11,6 +11,7 @@ on your device with WebAssembly, on the GPU where available, with a CPU fallback
 | --- | --- | --- |
 | **Hands** | Gesture Recognizer (21 landmarks per hand, up to 2 hands) | Live gesture label and confidence per hand (closed fist, open palm, pointing up, thumb up/down, victory, I love you), left/right hand, gesture history, and **air drawing** (below) |
 | **Body** | Pose Landmarker lite (33 landmarks) | Skeleton overlay, **rep counter** for squats, bicep curls and lateral raises using joint angles, picks the more visible side automatically |
+| **Game** | Gesture Recognizer (shared with Hands) | **Bubble pop**: pop rising bubbles with your index fingertips; gold bubbles, bombs, combo multiplier, 60-second rounds, three difficulties, best score per difficulty, synthesized sound effects |
 | **Face** | Face Landmarker (478 landmarks + 52 blendshapes) | Face mesh, contours and irises, expression tags (smiling, mouth open, eyes closed, winking, brows raised, puckered), top 8 blendshape scores |
 
 ### Air drawing
@@ -19,7 +20,10 @@ on your device with WebAssembly, on the GPU where available, with a CPU fallback
 - **Brushes:** pen, marker (translucent, wide), neon (glow with a white core) and eraser; 6 colours; size slider.
 - **Steadiness** slider: a One Euro filter removes fingertip jitter while keeping fast strokes responsive.
 - **Undo / redo** (a clear can be undone too), **clear**, and **save as PNG** (the frame you see plus your drawing).
-- **Gesture shortcuts:** hold Victory to change colour, hold an open palm to clear, with a progress ring on the cursor.
+- **Gesture shortcuts** (off by default): hold Victory to change colour, hold Thumb down to clear, with a progress ring on the cursor.
+- **Reliable pen:** hands are tracked by wrist position (the left/right label can flip between frames), the pen
+  stays down through brief detection dropouts, pinch is measured in true pixel proportions relative to palm size,
+  and pointing is detected from finger geometry as well as the gesture classifier. Each hand card shows Pen up / Pen down.
 - **Drawing on/off** toggle, so you can move your hands without painting.
 
 Strokes are stored as smoothed vector paths in normalised coordinates and rendered with quadratic curves; finished
@@ -34,7 +38,7 @@ Inputs: webcam (mirrored like a selfie view), photos, and video files (open with
 or drag and drop onto the stage). The on-video readout shows frames per second, inference time
 per frame, and GPU or CPU.
 
-Keyboard: **Space** start/stop · **1 2 3** hands, body, face · **D** drawing on/off · **Z / Shift+Z** undo, redo ·
+Keyboard: **Space** start/stop · **1 2 3 4** hands, body, face, game · **Enter** play a round · **D** drawing on/off · **Z / Shift+Z** undo, redo ·
 **C** clear · **[ ]** brush size · **S** save image · **O** open a file.
 
 ## Run it
@@ -59,6 +63,7 @@ styles.css            layout and theme (light and dark)
 js/config.js          where the runtime and models load from (local first, then CDN)
 js/app.js             sources (camera, photo, video), render loop, model loading, GPU→CPU fallback
 js/hands.js           gesture recognizer, pinch/point pen, gesture shortcuts, gesture log
+js/game.js            Bubble pop game: own animation loop, swept fingertip collisions, sound
 js/painter.js         drawing engine: One Euro smoothing, brushes, undo/redo, baking
 js/body.js            pose landmarker, joint angles, rep-counter state machine
 js/face.js            face landmarker, mesh drawing, blendshapes and expressions

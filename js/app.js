@@ -3,14 +3,15 @@ import { createPainter, COLORS } from './painter.js';
 import { createHands } from './hands.js';
 import { createBody } from './body.js';
 import { createFace } from './face.js';
+import { createGame } from './game.js';
 
 const $ = (id) => document.getElementById(id);
-const video = $('video'), photo = $('photo'), freeze = $('freeze'), overlay = $('overlay'), inkCanvas = $('ink'), stage = $('stage');
+const video = $('video'), photo = $('photo'), freeze = $('freeze'), overlay = $('overlay'), inkCanvas = $('ink'), gameCanvas = $('game'), stage = $('stage');
 const ctx = overlay.getContext('2d');
 const painter = createPainter(inkCanvas);
 
 // ---- Drawing UI state -------------------------------------------------------
-const draw = { on: true, with: 'pinch', shortcuts: true };
+const draw = { on: true, with: 'pinch', shortcuts: false };
 const ui = {
   drawing: () => draw.on && modeId === 'hands',
   drawWith: () => draw.with,
@@ -20,10 +21,19 @@ const ui = {
   badge: (text) => { $('badge').hidden = !text || modeId !== 'hands'; $('badge').textContent = text; },
 };
 
-const modes = { hands: createHands(painter, ui), body: createBody(), face: createFace() };
-const LABEL = { hands: 'hand and gesture', body: 'pose', face: 'face' };
-const LIVE = { hands: 'hands and gestures', body: 'body pose', face: 'face and expressions' };
-const TITLE = { hands: 'Hands', body: 'Body', face: 'Face' };
+const modes = {
+  hands: createHands(painter, ui), body: createBody(), face: createFace(),
+  game: createGame({
+    active: () => modeId === 'game',
+    mirrored: () => source === 'camera',
+    ensureLive: async () => { if (!running) await start(); return running; },
+  }),
+};
+// The game uses the hand model, so the two modes share one task.
+const MODEL_OF = { hands: 'hands', game: 'hands', body: 'body', face: 'face' };
+const LABEL = { hands: 'hand and gesture', body: 'pose', face: 'face', game: 'hand and gesture' };
+const LIVE = { hands: 'hands and gestures', body: 'body pose', face: 'face and expressions', game: 'your fingertips' };
+const TITLE = { hands: 'Hands', body: 'Body', face: 'Face', game: 'Bubble pop' };
 const tasks = {};
 
 let V, fileset, du, modeId = 'hands';
@@ -43,7 +53,8 @@ async function ensureRuntime() {
   $('assets').textContent = r.local ? 'files next to the app' : 'the MediaPipe CDN';
 }
 
-async function ensureTask(id) {
+async function ensureTask(mode) {
+  const id = MODEL_OF[mode];
   if (tasks[id]) return tasks[id];
   await ensureRuntime();
   const label = `Loading the ${LABEL[id]} model (${MODELS[id].size})`;
@@ -62,11 +73,17 @@ async function ensureTask(id) {
 }
 
 async function setMode(id) {
+  if (modeId === 'game' && id !== 'game') modes.game.pause();
   modeId = id;
   for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-selected', b.dataset.mode === id);
   for (const p of document.querySelectorAll('.panel')) p.hidden = p.id !== `panel-${id}`;
   $('toolbar').hidden = id !== 'hands';
   inkCanvas.hidden = id !== 'hands';
+  gameCanvas.hidden = id !== 'game';
+  stage.classList.toggle('gaming', id === 'game');
+  $('gameScreen').hidden = id !== 'game' || modes.game.playing();
+  $('gameHud').hidden = id !== 'game' || !modes.game.playing();
+  if (id !== 'hands') painter.liftAll();
   $('hudMode').textContent = TITLE[id];
   ctx.clearRect(0, 0, overlay.width, overlay.height);
   modes[id].reset();
@@ -80,7 +97,7 @@ async function setMode(id) {
 // ---- Sources, start and stop ------------------------------------------------
 function sizeTo(w, h) {
   if (overlay.width !== w || overlay.height !== h) {
-    overlay.width = inkCanvas.width = freeze.width = w; overlay.height = inkCanvas.height = freeze.height = h;
+    overlay.width = inkCanvas.width = freeze.width = gameCanvas.width = w; overlay.height = inkCanvas.height = freeze.height = gameCanvas.height = h;
     painter.rebake();
   }
   stage.style.aspectRatio = `${w} / ${h}`;
@@ -132,6 +149,7 @@ function stop() {
   if (!running) return;
   running = false;
   painter.liftAll();
+  modes.game.pause();
   if (source === 'camera') {
     freeze.getContext('2d').drawImage(video, 0, 0, freeze.width, freeze.height);
     freeze.hidden = false; video.hidden = true;
@@ -142,9 +160,8 @@ function stop() {
 
 async function start() {
   if (running) return;
-  if (!source || source === 'camera') return startCamera();
+  if (!source || source === 'camera' || source === 'photo') return startCamera();
   if (source === 'video') { await video.play().catch(() => {}); running = true; refresh(); }
-  if (source === 'photo') startCamera();
 }
 
 /** Keeps the Start/Stop button, status pill and messages in step with the state. */
@@ -159,7 +176,7 @@ function refresh() {
   $('pillText').textContent = { live: 'Live', paused: 'Paused', idle: source === 'photo' ? 'Photo' : 'Ready' }[state];
   stage.classList.toggle('running', running);
   $('pausedTag').hidden = state !== 'paused';
-  if (!tasks[modeId]) return;
+  if (!tasks[MODEL_OF[modeId]]) return;
   setStatus(running ? `Tracking ${LIVE[modeId]} live.`
     : state === 'paused' ? 'Stopped. Press Resume or Space to carry on.'
     : source === 'photo' ? 'Showing results for your photo.'
@@ -168,7 +185,7 @@ function refresh() {
 
 // ---- Inference loop ---------------------------------------------------------
 function infer(src) {
-  const task = tasks[modeId];
+  const task = tasks[MODEL_OF[modeId]];
   if (!task || busy) return;
   busy = true;
   const now = performance.now();
@@ -282,10 +299,13 @@ stage.addEventListener('drop', (e) => { e.preventDefault(); stage.classList.remo
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input:not([type=range]):not([type=checkbox]), select, textarea') || e.altKey || e.metaKey) return;
   const k = e.key.toLowerCase();
-  if (k === 'enter') return; // Enter still activates the focused control; Space is always Start/Stop
+  if (k === 'enter') { // Enter activates the focused control, or starts a game round
+    if (modeId === 'game' && !e.target.closest('button, summary, select') && !modes.game.playing()) { e.preventDefault(); modes.game.play(); }
+    return;
+  }
   const act = {
     ' ': () => (running ? stop() : start()),
-    1: () => setMode('hands'), 2: () => setMode('body'), 3: () => setMode('face'),
+    1: () => setMode('hands'), 2: () => setMode('body'), 3: () => setMode('face'), 4: () => setMode('game'),
     d: () => setDrawing(!draw.on),
     z: () => $(e.shiftKey ? 'redo' : 'undo').click(),
     y: () => $('redo').click(),

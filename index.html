@@ -36,6 +36,7 @@
     <button role="tab" data-mode="hands" aria-selected="true">Hands</button>
     <button role="tab" data-mode="body" aria-selected="false">Body</button>
     <button role="tab" data-mode="face" aria-selected="false">Face</button>
+    <button role="tab" data-mode="game" aria-selected="false">Game</button>
   </div>
   <div class="actions">
     <span id="pill" class="pill" data-state="idle"><i></i><span id="pillText">Ready</span></span>
@@ -53,6 +54,20 @@
       <canvas id="freeze" hidden></canvas>
       <canvas id="ink"></canvas>
       <canvas id="overlay"></canvas>
+      <canvas id="game" hidden></canvas>
+      <div id="gameHud" class="ghud" hidden>
+        <div class="gscore"><span id="gScore" class="num">0</span><small>points</small></div>
+        <span id="gCombo" class="gcombo" hidden></span>
+        <div class="gtime"><span id="gTime" class="num">60s</span><span class="track"><i id="gTimeBar"></i></span></div>
+      </div>
+      <div id="gameScreen" class="gscreen" hidden>
+        <div class="gcard">
+          <h2 id="gTitle">Bubble pop</h2>
+          <p id="gText">Pop the bubbles with your index fingertips before they float away. Gold bubbles are worth 5, quick pops build a combo, and bombs cost you 5.</p>
+          <button id="gPlay" class="btn primary"><svg><use href="#i-play"/></svg><span>Play</span></button>
+          <p class="gsmall" id="gHands">Show your hands to the camera</p>
+        </div>
+      </div>
       <div class="hud">
         <span class="chip"><i id="liveDot" class="dot"></i><span id="hudMode">Hands</span></span>
         <span class="chip num"><span id="fps">0</span> fps · <span id="ms">–</span> · <span id="delegate">–</span></span>
@@ -64,7 +79,7 @@
           <path d="M100 220L70 200 M70 200L48 175 M48 175L34 150 M34 150L24 128 M100 220L78 140 M78 140L72 100 M72 100L68 75 M68 75L65 52 M78 140L100 135 M100 135L100 92 M100 92L100 64 M100 64L100 38 M100 135L121 140 M121 140L126 100 M126 100L129 75 M129 75L132 54 M121 140L140 150 M100 220L140 150 M140 150L150 120 M150 120L156 100 M156 100L161 82"/>
           <g><circle cx="100" cy="220" r="4.5"/><circle cx="70" cy="200" r="4.5"/><circle cx="48" cy="175" r="4.5"/><circle cx="34" cy="150" r="4.5"/><circle cx="24" cy="128" r="6"/><circle cx="78" cy="140" r="4.5"/><circle cx="72" cy="100" r="4.5"/><circle cx="68" cy="75" r="4.5"/><circle cx="65" cy="52" r="6"/><circle cx="100" cy="135" r="4.5"/><circle cx="100" cy="92" r="4.5"/><circle cx="100" cy="64" r="4.5"/><circle cx="100" cy="38" r="6"/><circle cx="121" cy="140" r="4.5"/><circle cx="126" cy="100" r="4.5"/><circle cx="129" cy="75" r="4.5"/><circle cx="132" cy="54" r="6"/><circle cx="140" cy="150" r="4.5"/><circle cx="150" cy="120" r="4.5"/><circle cx="156" cy="100" r="4.5"/><circle cx="161" cy="82" r="6"/></g>
         </svg>
-        <h2>Paint in the air, track your body, read your face</h2>
+        <h2>Draw in the air and pop bubbles with your fingers</h2>
         <p>Everything runs on your device. Nothing you show the camera leaves this page.</p>
         <div class="row">
           <button class="btn primary" data-camera><svg><use href="#i-camera"/></svg>Start camera</button>
@@ -112,10 +127,10 @@
           <span>Steadiness <b id="smoothVal" class="num">60%</b></span>
           <input id="smooth" type="range" min="0" max="100" value="60">
         </label>
-        <label class="check"><input id="shortcuts" type="checkbox" checked> Gesture shortcuts</label>
+        <label class="check"><input id="shortcuts" type="checkbox"> Gesture shortcuts</label>
         <ul class="how">
           <li>Hold <b>Victory</b> to change colour</li>
-          <li>Hold an <b>open palm</b> to clear</li>
+          <li>Hold <b>Thumb down</b> to clear</li>
         </ul>
       </div>
       <div class="card">
@@ -159,11 +174,38 @@
       </div>
     </section>
 
+    <section id="panel-game" class="panel" hidden>
+      <div class="card">
+        <h2>Bubble pop</h2>
+        <div class="best"><span>Best score</span><b id="gBest" class="num">0</b></div>
+        <label class="field"><span>Difficulty</span>
+          <select id="level">
+            <option value="easy">Easy</option>
+            <option value="normal" selected>Normal</option>
+            <option value="hard">Hard</option>
+          </select>
+        </label>
+        <label class="check"><input id="sound" type="checkbox" checked> Sound effects</label>
+      </div>
+      <div class="card">
+        <h2>How to play</h2>
+        <ul class="how rules">
+          <li><span class="b b1"></span>Bubbles: 1 point each</li>
+          <li><span class="b b2"></span>Gold bubbles: 5 points, and they rise faster</li>
+          <li><span class="b b3"></span>Bombs: minus 5 and your combo resets</li>
+          <li>Pop within a second of the last one to build a combo. Every 4 in a row adds ×1, up to ×5.</li>
+          <li>Rounds last 60 seconds and speed up as they go. Use both hands.</li>
+        </ul>
+        <p class="muted">Stand about an arm's length from the camera with your hands in view.</p>
+      </div>
+    </section>
+
     <details class="card keys">
       <summary>Keyboard shortcuts</summary>
       <dl>
         <dt>Space</dt><dd>Start or stop</dd>
-        <dt>1 2 3</dt><dd>Hands, body, face</dd>
+        <dt>1 2 3 4</dt><dd>Hands, body, face, game</dd>
+        <dt>Enter</dt><dd>Play a round (game)</dd>
         <dt>D</dt><dd>Drawing on or off</dd>
         <dt>Z / Shift+Z</dt><dd>Undo, redo</dd>
         <dt>C</dt><dd>Clear drawing</dd>
