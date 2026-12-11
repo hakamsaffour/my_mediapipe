@@ -45,6 +45,7 @@
     <button role="tab" data-mode="hands" aria-selected="true">Hands</button>
     <button role="tab" data-mode="body" aria-selected="false">Body</button>
     <button role="tab" data-mode="face" aria-selected="false">Face</button>
+    <button role="tab" data-mode="scene" aria-selected="false">Scene</button>
     <button role="tab" data-mode="game" aria-selected="false">Games</button>
   </div>
   <div class="actions">
@@ -172,8 +173,11 @@
         <label class="field"><span>Exercise</span>
           <select id="exercise">
             <option value="squat">Squats</option>
+            <option value="lunge">Lunges</option>
+            <option value="pushup">Push-ups</option>
             <option value="curl">Bicep curls</option>
             <option value="raise">Lateral raises</option>
+            <option value="jack">Jumping jacks</option>
           </select>
         </label>
         <div class="reps"><span id="reps" class="num">0</span><span>reps</span></div>
@@ -181,7 +185,26 @@
         <div class="meter" aria-hidden="true"><i id="depth"></i></div>
         <p class="meta"><span id="jointName">Joint angle</span> <b id="jointAngle" class="num">–</b></p>
         <p id="poseHint" class="muted">Step back so your whole body fits in the frame.</p>
-        <button id="resetReps" class="btn small">Reset count</button>
+        <button id="resetReps" class="btn small">Restart workout</button>
+      </div>
+      <div class="card">
+        <h2>Form check</h2>
+        <ul id="formTips" class="tips"><li class="good">Tips about your form show here while you move.</li></ul>
+      </div>
+      <div class="card">
+        <h2>Workout</h2>
+        <div class="trio">
+          <label class="field"><span>Reps per set</span><input id="targetReps" type="number" min="1" max="100" value="10"></label>
+          <label class="field"><span>Sets</span><input id="targetSets" type="number" min="1" max="20" value="3"></label>
+          <label class="field"><span>Rest (s)</span><input id="restSecs" type="number" min="0" max="600" step="5" value="30"></label>
+        </div>
+        <p id="setInfo" class="setinfo">Set 1 of 3 · 0 / 10 reps</p>
+      </div>
+      <div class="card">
+        <h2>Last 7 days</h2>
+        <div id="histChart" class="hchart" aria-label="Reps per day"></div>
+        <p id="histToday" class="muted">No reps logged today yet.</p>
+        <button id="clearHistory" class="btn small">Clear history</button>
       </div>
     </section>
 
@@ -192,8 +215,51 @@
         <label class="check"><input id="mesh" type="checkbox" checked> Show the full 478-point mesh</label>
       </div>
       <div class="card">
+        <h2>Face filters</h2>
+        <label class="field"><span>Filter</span>
+          <select id="filter">
+            <option value="none">None (show the mesh)</option>
+            <option value="shades">Sunglasses</option>
+            <option value="crown">Crown</option>
+            <option value="mustache">Mustache</option>
+            <option value="cat">Cat</option>
+            <option value="clown">Clown nose</option>
+            <option value="crown+shades">Crown and sunglasses</option>
+          </select>
+        </label>
+        <p class="muted">Filters follow your head as it moves and tilts. Press S or the button to save a snapshot.</p>
+        <button class="btn small" data-snap>Save snapshot</button>
+      </div>
+      <div class="card">
         <h2>Strongest blendshapes</h2>
         <div id="shapes" class="bars"><p class="muted">Scores appear when a face is in view.</p></div>
+      </div>
+    </section>
+
+    <section id="panel-scene" class="panel" hidden>
+      <div class="card">
+        <h2>Background</h2>
+        <label class="field"><span>Effect</span>
+          <select id="bgMode">
+            <option value="none">None</option>
+            <option value="blur" selected>Blur</option>
+            <option value="studio">Studio gradient</option>
+            <option value="sunset">Sunset</option>
+            <option value="ocean">Ocean</option>
+            <option value="color">Solid colour</option>
+            <option value="image">Your picture</option>
+          </select>
+        </label>
+        <label id="bgBlurRow" class="field"><span>Blur strength</span><input id="bgBlur" type="range" min="10" max="100" value="55"></label>
+        <label id="bgColorRow" class="field" hidden><span>Colour</span><input id="bgColor" type="color" value="#16a34a"></label>
+        <div class="row"><button id="bgPick" class="btn small">Choose a picture…</button><button class="btn small" data-snap>Save snapshot</button></div>
+        <input id="bgFile" type="file" accept="image/*" hidden>
+        <p class="muted">Works best with one person in view and even lighting.</p>
+      </div>
+      <div class="card">
+        <h2>Objects</h2>
+        <label class="check"><input id="objects" type="checkbox" checked> Detect everyday objects (80 kinds)</label>
+        <div id="objectList" class="objs"><p class="muted">Start the camera or open a photo.</p></div>
       </div>
     </section>
 
@@ -244,13 +310,13 @@
       <summary>Keyboard shortcuts</summary>
       <dl>
         <dt>Space</dt><dd>Start or stop</dd>
-        <dt>1 2 3 4</dt><dd>Hands, body, face, games</dd>
+        <dt>1 – 5</dt><dd>Hands, body, face, scene, games</dd>
         <dt>Enter</dt><dd>Play a round (game)</dd>
         <dt>D</dt><dd>Drawing on or off</dd>
         <dt>Z / Shift+Z</dt><dd>Undo, redo</dd>
         <dt>C</dt><dd>Clear drawing</dd>
         <dt>[ ]</dt><dd>Brush size</dd>
-        <dt>S</dt><dd>Save image</dd>
+        <dt>S</dt><dd>Save an image (drawing or snapshot)</dd>
         <dt>B / M</dt><dd>Draw tool, move tool</dd>
         <dt>G</dt><dd>Smart shapes on or off</dd>
         <dt>F</dt><dd>Reset zoom and rotation</dd>

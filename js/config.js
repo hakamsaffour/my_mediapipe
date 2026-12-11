@@ -14,6 +14,12 @@ export const MODELS = {
     remote: `${GCS}/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task` },
   face: { file: 'face_landmarker.task', size: '4 MB',
     remote: `${GCS}/face_landmarker/face_landmarker/float16/latest/face_landmarker.task` },
+  segment: { file: 'selfie_segmenter.tflite', size: '0.3 MB',
+    remote: `${GCS}/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite` },
+  objects: { file: 'efficientdet_lite0.tflite', size: '7 MB',
+    remote: `${GCS}/object_detector/efficientdet_lite0/float16/latest/efficientdet_lite0.tflite` },
+  // The Scene tab runs two models together.
+  scene: { parts: ['segment', 'objects'], size: '7 MB' },
 };
 
 async function exists(url) {
@@ -39,6 +45,11 @@ export async function loadVision() {
  */
 export async function modelSource(modeId, onProgress) {
   const m = MODELS[modeId];
+  if (m.parts) {
+    const out = {};
+    for (const part of m.parts) out[part] = await modelSource(part, onProgress);
+    return out;
+  }
   const local = here(`models/${m.file}`);
   if (await exists(local)) return { modelAssetPath: local };
   const b64 = here(`models/${m.file}.b64.txt`);

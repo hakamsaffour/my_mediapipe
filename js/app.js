@@ -4,6 +4,7 @@ import { createHands } from './hands.js';
 import { createBody } from './body.js';
 import { createFace } from './face.js';
 import { createGame } from './game.js';
+import { createScene } from './scene.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video'), photo = $('photo'), freeze = $('freeze'), overlay = $('overlay'), inkCanvas = $('ink'), gameCanvas = $('game'), stage = $('stage');
@@ -25,6 +26,7 @@ const ui = {
 
 const modes = {
   hands: createHands(painter, ui), body: createBody(), face: createFace(),
+  scene: createScene({ mirrored: () => source === 'camera', still: () => !running, changed: () => { if (!running) runOnce(); } }),
   game: createGame({
     active: () => modeId === 'game',
     mirrored: () => source === 'camera',
@@ -33,11 +35,11 @@ const modes = {
   }),
 };
 // The game uses the hand model, so the two modes share one task.
-const MODEL_FOR = { hands: 'hands', body: 'body', face: 'face', game: () => modes.game.model() };
+const MODEL_FOR = { hands: 'hands', body: 'body', face: 'face', scene: 'scene', game: () => modes.game.model() };
 const MODEL_OF = new Proxy({}, { get: (_, k) => (typeof MODEL_FOR[k] === 'function' ? MODEL_FOR[k]() : MODEL_FOR[k]) });
-const LABEL = { hands: 'hand and gesture', body: 'pose', face: 'face', game: 'hand and gesture' };
-const LIVE = { hands: 'hands and gestures', body: 'body pose', face: 'face and expressions', game: 'your game moves' };
-const TITLE = { hands: 'Hands', body: 'Body', face: 'Face', game: 'Games' };
+const LABEL = { hands: 'hand and gesture', body: 'pose', face: 'face', scene: 'background and object', game: 'hand and gesture' };
+const LIVE = { hands: 'hands and gestures', body: 'body pose', face: 'face and expressions', scene: 'background and objects', game: 'your game moves' };
+const TITLE = { hands: 'Hands', body: 'Body', face: 'Face', scene: 'Scene', game: 'Games' };
 const tasks = {};
 
 let V, fileset, du, modeId = 'hands';
@@ -75,7 +77,9 @@ async function ensureTask(mode) {
   const model = await modelSource(id, (got, total) =>
     setStatus(`${label}: ${(got / 1048576).toFixed(1)}${total ? ` of ${(total / 1048576).toFixed(1)}` : ''} MB…`));
   // Each attempt gets its own copy, since a buffer handed to the runtime may be consumed.
-  const fresh = () => (model.modelAssetBuffer ? { modelAssetBuffer: model.modelAssetBuffer.slice() } : model);
+  const copy = (m) => (m.modelAssetBuffer ? { modelAssetBuffer: m.modelAssetBuffer.slice() }
+    : m.modelAssetPath ? m : Object.fromEntries(Object.entries(m).map(([k, v]) => [k, copy(v)])));
+  const fresh = () => copy(model);
   try {
     tasks[id] = await modes[id].create(V, fileset, fresh(), 'GPU'); $('delegate').textContent = 'GPU';
   } catch (e) {
@@ -215,6 +219,7 @@ function infer(src) {
   const task = tasks[MODEL_OF[modeId]];
   if (!task || busy) return;
   busy = true;
+  const orig = src;
   src = scaled(src);
   const now = performance.now();
   const ts = Math.max(now, lastTs + 1); lastTs = ts;
@@ -223,7 +228,7 @@ function infer(src) {
     const res = modes[modeId].process(task, src, ts);
     $('ms').textContent = `${(performance.now() - t0).toFixed(0)} ms`;
     ctx.clearRect(0, 0, overlay.width, overlay.height);
-    modes[modeId].render(res, { ctx, du, V, w: overlay.width, now });
+    modes[modeId].render(res, { ctx, du, V, w: overlay.width, now, orig });
     modes[modeId].update(res);
     res.close?.();
   } catch (e) { console.error(e); setStatus(`Processing failed: ${e.message}`, true); }
@@ -286,14 +291,15 @@ function saveImage() {
   if (source === 'camera') { x.translate(c.width, 0); x.scale(-1, 1); } // save what you see
   const base = source === 'photo' ? photo : source === 'camera' && !freeze.hidden ? freeze : source ? video : null;
   if (base) x.drawImage(base, 0, 0, c.width, c.height);
-  x.drawImage(inkCanvas, 0, 0);
+  if (modeId === 'hands') x.drawImage(inkCanvas, 0, 0);
+  else x.drawImage(overlay, 0, 0, c.width, c.height);
   c.toBlob((blob) => {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `vision-studio-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    setStatus('Saved your drawing as a PNG image.');
+    toast(modeId === 'hands' ? 'Saved your drawing' : 'Saved a snapshot');
   }, 'image/png');
 }
 
@@ -386,6 +392,20 @@ $('speed').addEventListener('change', () => { try { localStorage.setItem('vs-spe
 try { const sp = localStorage.getItem('vs-speed'); if (sp && SPEED[sp]) $('speed').value = sp; } catch {}
 $('resetReps').addEventListener('click', () => modes.body.reset());
 $('exercise').addEventListener('change', () => modes.body.reset());
+for (const id of ['targetReps', 'targetSets', 'restSecs']) $(id).addEventListener('change', () => modes.body.reset());
+$('clearHistory').addEventListener('click', () => { modes.body.clearHistory(); toast('Workout history cleared'); });
+modes.body.init();
+$('filter').addEventListener('change', () => { $('mesh').checked = $('filter').value === 'none'; if (!running) runOnce(); });
+function sceneUi() {
+  $('bgBlurRow').hidden = $('bgMode').value !== 'blur';
+  $('bgColorRow').hidden = $('bgMode').value !== 'color';
+  if ($('bgMode').value === 'image' && !$('bgFile').files.length) $('bgFile').click();
+  if (!running) runOnce();
+}
+for (const id of ['bgMode', 'bgBlur', 'bgColor', 'objects']) $(id).addEventListener(id === 'bgMode' || id === 'objects' ? 'change' : 'input', sceneUi);
+$('bgPick').addEventListener('click', () => $('bgFile').click());
+$('bgFile').addEventListener('change', (e) => { if (e.target.files[0]) modes.scene.setImage(e.target.files[0]); sceneUi(); });
+for (const b of document.querySelectorAll('[data-snap]')) b.addEventListener('click', saveImage);
 $('mesh').addEventListener('change', () => { if (!running) runOnce(); });
 stage.addEventListener('dragover', (e) => { e.preventDefault(); stage.classList.add('drop'); });
 stage.addEventListener('dragleave', () => stage.classList.remove('drop'));
@@ -400,7 +420,7 @@ document.addEventListener('keydown', (e) => {
   }
   const act = {
     ' ': () => (running ? stop() : start()),
-    1: () => setMode('hands'), 2: () => setMode('body'), 3: () => setMode('face'), 4: () => setMode('game'),
+    1: () => setMode('hands'), 2: () => setMode('body'), 3: () => setMode('face'), 4: () => setMode('scene'), 5: () => setMode('game'),
     d: () => setDrawing(!draw.on),
     z: () => $(e.shiftKey ? 'redo' : 'undo').click(),
     y: () => $('redo').click(),
