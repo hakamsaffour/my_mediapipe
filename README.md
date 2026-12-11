@@ -9,13 +9,33 @@ on your device with WebAssembly, on the GPU where available, with a CPU fallback
 
 | Mode | MediaPipe task | Features |
 | --- | --- | --- |
-| **Hands** | Gesture Recognizer (21 landmarks per hand, up to 2 hands) | Live gesture label and confidence per hand (closed fist, open palm, pointing up, thumb up/down, victory, I love you), left/right hand, gesture history, **air drawing**: point to draw, victory to change colour, hold an open palm for a second to clear |
+| **Hands** | Gesture Recognizer (21 landmarks per hand, up to 2 hands) | Live gesture label and confidence per hand (closed fist, open palm, pointing up, thumb up/down, victory, I love you), left/right hand, gesture history, and **air drawing** (below) |
 | **Body** | Pose Landmarker lite (33 landmarks) | Skeleton overlay, **rep counter** for squats, bicep curls and lateral raises using joint angles, picks the more visible side automatically |
 | **Face** | Face Landmarker (478 landmarks + 52 blendshapes) | Face mesh, contours and irises, expression tags (smiling, mouth open, eyes closed, winking, brows raised, puckered), top 8 blendshape scores |
 
+### Air drawing
+
+- **Pinch to draw** (thumb and index finger together) or **point to draw** (index finger up), per hand, both hands at once.
+- **Brushes:** pen, marker (translucent, wide), neon (glow with a white core) and eraser; 6 colours; size slider.
+- **Steadiness** slider: a One Euro filter removes fingertip jitter while keeping fast strokes responsive.
+- **Undo / redo** (a clear can be undone too), **clear**, and **save as PNG** (the frame you see plus your drawing).
+- **Gesture shortcuts:** hold Victory to change colour, hold an open palm to clear, with a progress ring on the cursor.
+- **Drawing on/off** toggle, so you can move your hands without painting.
+
+Strokes are stored as smoothed vector paths in normalised coordinates and rendered with quadratic curves; finished
+strokes are baked into an offscreen canvas, so each frame only redraws the strokes in progress.
+
+### Start / Stop
+
+The **Start / Stop** button (or Space) starts the camera and stops tracking. Stopping switches the camera off,
+keeps the last frame and your drawing on screen, and **Resume** carries on. A video file pauses and resumes.
+
 Inputs: webcam (mirrored like a selfie view), photos, and video files (open with the button
-or drag and drop onto the stage). Keys **1 / 2 / 3** switch modes. The panel shows frames per
-second, inference time per frame, GPU or CPU, and where the models were loaded from.
+or drag and drop onto the stage). The on-video readout shows frames per second, inference time
+per frame, and GPU or CPU.
+
+Keyboard: **Space** start/stop · **1 2 3** hands, body, face · **D** drawing on/off · **Z / Shift+Z** undo, redo ·
+**C** clear · **[ ]** brush size · **S** save image · **O** open a file.
 
 ## Run it
 
@@ -38,7 +58,8 @@ index.html            page markup: stage, mode tabs, panels
 styles.css            layout and theme (light and dark)
 js/config.js          where the runtime and models load from (local first, then CDN)
 js/app.js             sources (camera, photo, video), render loop, model loading, GPU→CPU fallback
-js/hands.js           gesture recognizer, hand drawing, air drawing, gesture log
+js/hands.js           gesture recognizer, pinch/point pen, gesture shortcuts, gesture log
+js/painter.js         drawing engine: One Euro smoothing, brushes, undo/redo, baking
 js/body.js            pose landmarker, joint angles, rep-counter state machine
 js/face.js            face landmarker, mesh drawing, blendshapes and expressions
 scripts/fetch-assets.sh   downloads lib/ (JS + WASM) and models/ for offline use

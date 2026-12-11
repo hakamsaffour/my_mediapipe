@@ -15,9 +15,9 @@ export function createFace() {
       const s = w / 640, F = V.FaceLandmarker;
       for (const lm of res.faceLandmarks) {
         if ($('mesh').checked) du.drawConnectors(lm, F.FACE_LANDMARKS_TESSELATION, { color: 'rgba(255,255,255,.28)', lineWidth: 0.8 * s });
-        du.drawConnectors(lm, F.FACE_LANDMARKS_CONTOURS, { color: '#0d7680', lineWidth: 2.5 * s });
-        du.drawConnectors(lm, F.FACE_LANDMARKS_LEFT_IRIS, { color: '#990f3d', lineWidth: 2.5 * s });
-        du.drawConnectors(lm, F.FACE_LANDMARKS_RIGHT_IRIS, { color: '#990f3d', lineWidth: 2.5 * s });
+        du.drawConnectors(lm, F.FACE_LANDMARKS_CONTOURS, { color: '#14b8a6', lineWidth: 2.5 * s });
+        du.drawConnectors(lm, F.FACE_LANDMARKS_LEFT_IRIS, { color: '#f43f5e', lineWidth: 2.5 * s });
+        du.drawConnectors(lm, F.FACE_LANDMARKS_RIGHT_IRIS, { color: '#f43f5e', lineWidth: 2.5 * s });
       }
     },
 

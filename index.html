@@ -4,97 +4,175 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vision studio</title>
-<meta name="claude:search" content="A browser computer-vision studio built on Google MediaPipe. Point it at a webcam, photo or video to see hand landmarks and gesture recognition with air drawing, body pose tracking with an exercise rep counter, or a face mesh with expression scores. Landmark overlays in teal and claret on a dark stage beside a pale pink control panel.">
+<meta name="claude:search" content="A browser computer-vision studio built on Google MediaPipe. Point it at a webcam, photo or video to track hands and gestures and paint in the air with pinch or point drawing, brushes, colours, undo and image export; track body pose with an exercise rep counter; or see a face mesh with expression scores. A dark camera stage with an on-video readout and a drawing toolbar beside a clean control panel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="band top">
-  <h1>Vision studio</h1>
-  <p>Hand gestures, body pose and face tracking with Google MediaPipe, running entirely in your browser. Nothing you show it leaves this page.</p>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M3 8.5h3.5L8.5 5.5h7l2 3H21V19H3z"/><circle cx="12" cy="13.5" r="3.6"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M4 19V5h6l2 2.5h8V19z"/><path d="M12 16.5v-6M9.2 13 12 10.2 14.8 13"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20l1.2-4.6L16 4.6a2.2 2.2 0 0 1 3.1 3.1L8.4 18.6z"/><path d="M14.4 6.2l3.4 3.4"/></symbol>
+    <symbol id="i-marker" viewBox="0 0 24 24"><path d="M14 4.5l5.5 5.5-7.2 7.2H6.8V11.7z"/><path d="M6.8 17.2 4 20h6"/></symbol>
+    <symbol id="i-neon" viewBox="0 0 24 24"><path d="M12 3v3.5M12 17.5V21M3 12h3.5M17.5 12H21M5.6 5.6l2.5 2.5M15.9 15.9l2.5 2.5M5.6 18.4l2.5-2.5M15.9 8.1l2.5-2.5"/><circle cx="12" cy="12" r="2.2"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M8.5 19.5 4 15l9.5-9.5 6 6-8 8z"/><path d="M8.5 19.5H20M9 10l6 6"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4.5 9.5 9 5"/><path d="M4.5 9.5H15a5 5 0 0 1 0 10h-3.5"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 14l4.5-4.5L15 5"/><path d="M19.5 9.5H9a5 5 0 0 0 0 10h3.5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.5h16M9.5 6.5V4.5h5v2M6.2 6.5l.9 13h9.8l.9-13M10 10.5v5.5M14 10.5v5.5"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></symbol>
+  </defs>
+</svg>
+
+<header class="appbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9"/><path d="M16 26 10 20.5M10 20.5 8 15M16 26l-2.4-8.6L13 9M16 26l1.6-8.8L18 7.5M16 26l4-8 2.8-6"/><circle cx="8" cy="15" r="1.7"/><circle cx="13" cy="9" r="1.7"/><circle cx="18" cy="7.5" r="1.7"/><circle cx="22.8" cy="12" r="1.7"/><circle cx="16" cy="26" r="1.9"/></svg>
+    <div><h1>Vision studio</h1><span class="sub">Hand, body and face tracking with MediaPipe</span></div>
+  </div>
+  <div class="tabs" role="tablist" aria-label="What to track">
+    <button role="tab" data-mode="hands" aria-selected="true">Hands</button>
+    <button role="tab" data-mode="body" aria-selected="false">Body</button>
+    <button role="tab" data-mode="face" aria-selected="false">Face</button>
+  </div>
+  <div class="actions">
+    <span id="pill" class="pill" data-state="idle"><i></i><span id="pillText">Ready</span></span>
+    <button class="btn icon-btn" data-open title="Open a photo or video (O)" aria-label="Open a photo or video"><svg><use href="#i-open"/></svg></button>
+    <button id="startStop" class="btn primary" title="Start or stop (Space)"><svg><use href="#i-play"/></svg><span>Start</span></button>
+    <input id="file" type="file" accept="image/*,video/*" hidden>
+  </div>
 </header>
 
-<main class="band work">
-  <section class="stagewrap">
+<main class="work">
+  <section class="device">
     <div id="stage" class="stage">
       <video id="video" playsinline muted hidden></video>
       <img id="photo" alt="Your uploaded photo" hidden>
+      <canvas id="freeze" hidden></canvas>
       <canvas id="ink"></canvas>
       <canvas id="overlay"></canvas>
+      <div class="hud">
+        <span class="chip"><i id="liveDot" class="dot"></i><span id="hudMode">Hands</span></span>
+        <span class="chip num"><span id="fps">0</span> fps · <span id="ms">–</span> · <span id="delegate">–</span></span>
+      </div>
+      <span id="badge" class="badge" hidden></span>
+      <span id="pausedTag" class="paused" hidden>Paused</span>
       <div class="empty">
         <svg viewBox="0 0 200 240" aria-hidden="true">
           <path d="M100 220L70 200 M70 200L48 175 M48 175L34 150 M34 150L24 128 M100 220L78 140 M78 140L72 100 M72 100L68 75 M68 75L65 52 M78 140L100 135 M100 135L100 92 M100 92L100 64 M100 64L100 38 M100 135L121 140 M121 140L126 100 M126 100L129 75 M129 75L132 54 M121 140L140 150 M100 220L140 150 M140 150L150 120 M150 120L156 100 M156 100L161 82"/>
           <g><circle cx="100" cy="220" r="4.5"/><circle cx="70" cy="200" r="4.5"/><circle cx="48" cy="175" r="4.5"/><circle cx="34" cy="150" r="4.5"/><circle cx="24" cy="128" r="6"/><circle cx="78" cy="140" r="4.5"/><circle cx="72" cy="100" r="4.5"/><circle cx="68" cy="75" r="4.5"/><circle cx="65" cy="52" r="6"/><circle cx="100" cy="135" r="4.5"/><circle cx="100" cy="92" r="4.5"/><circle cx="100" cy="64" r="4.5"/><circle cx="100" cy="38" r="6"/><circle cx="121" cy="140" r="4.5"/><circle cx="126" cy="100" r="4.5"/><circle cx="129" cy="75" r="4.5"/><circle cx="132" cy="54" r="6"/><circle cx="140" cy="150" r="4.5"/><circle cx="150" cy="120" r="4.5"/><circle cx="156" cy="100" r="4.5"/><circle cx="161" cy="82" r="6"/></g>
         </svg>
-        <p>Start your camera, or open a photo or video of people. You can also drop a file here.</p>
+        <h2>Paint in the air, track your body, read your face</h2>
+        <p>Everything runs on your device. Nothing you show the camera leaves this page.</p>
         <div class="row">
-          <button class="btn primary" data-camera>Start camera</button>
-          <button class="btn ghost" data-open>Open photo or video</button>
+          <button class="btn primary" data-camera><svg><use href="#i-camera"/></svg>Start camera</button>
+          <button class="btn ghost" data-open><svg><use href="#i-open"/></svg>Open photo or video</button>
         </div>
+        <p class="hint">or drop a file here</p>
       </div>
+    </div>
+
+    <div id="toolbar" class="toolbar" role="toolbar" aria-label="Drawing tools">
+      <button id="drawToggle" class="tool wide on" aria-pressed="true" title="Turn drawing on or off (D)"><svg><use href="#i-pen"/></svg><span>Drawing on</span></button>
+      <span class="sep"></span>
+      <div id="swatches" class="swatches" role="radiogroup" aria-label="Colour"></div>
+      <span class="sep"></span>
+      <label class="size" title="Brush size ([ and ])"><span id="sizeDot" class="size-dot"></span><input id="size" type="range" min="2" max="40" value="10" aria-label="Brush size"></label>
+      <span class="sep"></span>
+      <div class="brushes" role="radiogroup" aria-label="Brush">
+        <button class="tool" data-brush="pen" aria-checked="true" role="radio" title="Pen"><svg><use href="#i-pen"/></svg></button>
+        <button class="tool" data-brush="marker" aria-checked="false" role="radio" title="Marker"><svg><use href="#i-marker"/></svg></button>
+        <button class="tool" data-brush="neon" aria-checked="false" role="radio" title="Neon"><svg><use href="#i-neon"/></svg></button>
+        <button class="tool" data-brush="eraser" aria-checked="false" role="radio" title="Eraser"><svg><use href="#i-eraser"/></svg></button>
+      </div>
+      <span class="sep"></span>
+      <button id="undo" class="tool" title="Undo (Z)" aria-label="Undo"><svg><use href="#i-undo"/></svg></button>
+      <button id="redo" class="tool" title="Redo (Shift+Z)" aria-label="Redo"><svg><use href="#i-redo"/></svg></button>
+      <button id="clearInk" class="tool" title="Clear (C)" aria-label="Clear drawing"><svg><use href="#i-trash"/></svg></button>
+      <button id="saveImg" class="tool wide accent" title="Save as image (S)"><svg><use href="#i-save"/></svg><span>Save</span></button>
     </div>
     <p id="status" class="status" role="status">Starting…</p>
   </section>
 
   <aside class="side">
-    <div class="tabs" role="tablist" aria-label="What to track">
-      <button role="tab" data-mode="hands" aria-selected="true">Hands</button>
-      <button role="tab" data-mode="body" aria-selected="false">Body</button>
-      <button role="tab" data-mode="face" aria-selected="false">Face</button>
-    </div>
-    <div class="row src">
-      <button class="btn" data-camera>Camera</button>
-      <button class="btn" data-open>Photo or video</button>
-      <input id="file" type="file" accept="image/*,video/*" hidden>
-    </div>
-    <dl class="stats">
-      <div><dt>Frames per second</dt><dd id="fps" class="num">0</dd></div>
-      <div><dt>Inference</dt><dd id="ms" class="num">–</dd></div>
-      <div><dt>Runs on</dt><dd id="delegate">–</dd></div>
-      <div><dt>Models from</dt><dd id="assets">–</dd></div>
-    </dl>
-
     <section id="panel-hands" class="panel">
-      <h2>Hands in view</h2>
-      <div id="handCards"><p class="muted">No hands in view yet.</p></div>
-      <h2>Air drawing</h2>
-      <label class="check"><input id="airDraw" type="checkbox" checked> Draw with your index finger</label>
-      <ul class="how">
-        <li><b>Pointing up</b> draws</li>
-        <li><b>Victory</b> changes colour <span id="inkSwatch" class="swatch"></span></li>
-        <li><b>Open palm</b> held for a second clears</li>
-      </ul>
-      <button id="clearInk" class="btn ghost small">Clear drawing</button>
-      <h2>Recent gestures</h2>
-      <ol id="gestureLog" class="log"><li class="muted">Gestures you make will be listed here.</li></ol>
+      <div class="card">
+        <h2>Drawing</h2>
+        <div class="field">
+          <span>Draw with</span>
+          <div class="seg" role="radiogroup" aria-label="Draw with">
+            <button data-with="pinch" role="radio" aria-checked="true">Pinch</button>
+            <button data-with="point" role="radio" aria-checked="false">Point</button>
+          </div>
+        </div>
+        <p id="withHint" class="muted">Touch thumb and index finger together to put the pen down, open them to lift it.</p>
+        <label class="field">
+          <span>Steadiness <b id="smoothVal" class="num">60%</b></span>
+          <input id="smooth" type="range" min="0" max="100" value="60">
+        </label>
+        <label class="check"><input id="shortcuts" type="checkbox" checked> Gesture shortcuts</label>
+        <ul class="how">
+          <li>Hold <b>Victory</b> to change colour</li>
+          <li>Hold an <b>open palm</b> to clear</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>Hands in view</h2>
+        <div id="handCards"><p class="muted">No hands in view yet.</p></div>
+      </div>
+      <div class="card">
+        <h2>Recent gestures</h2>
+        <ol id="gestureLog" class="log"><li class="muted">Gestures you make will be listed here.</li></ol>
+      </div>
     </section>
 
     <section id="panel-body" class="panel" hidden>
-      <h2>Rep counter</h2>
-      <label class="field">Exercise
-        <select id="exercise">
-          <option value="squat">Squats</option>
-          <option value="curl">Bicep curls</option>
-          <option value="raise">Lateral raises</option>
-        </select>
-      </label>
-      <div class="reps"><span id="reps" class="num">0</span><span>reps</span></div>
-      <p id="phase" class="phase">Get into the start position</p>
-      <div class="meter" aria-hidden="true"><i id="depth"></i></div>
-      <p class="meta"><span id="jointName">Joint angle</span> <b id="jointAngle" class="num">–</b></p>
-      <p id="poseHint" class="muted">Step back so your whole body fits in the frame.</p>
-      <button id="resetReps" class="btn ghost small">Reset count</button>
+      <div class="card">
+        <h2>Rep counter</h2>
+        <label class="field"><span>Exercise</span>
+          <select id="exercise">
+            <option value="squat">Squats</option>
+            <option value="curl">Bicep curls</option>
+            <option value="raise">Lateral raises</option>
+          </select>
+        </label>
+        <div class="reps"><span id="reps" class="num">0</span><span>reps</span></div>
+        <p id="phase" class="phase">Get into the start position</p>
+        <div class="meter" aria-hidden="true"><i id="depth"></i></div>
+        <p class="meta"><span id="jointName">Joint angle</span> <b id="jointAngle" class="num">–</b></p>
+        <p id="poseHint" class="muted">Step back so your whole body fits in the frame.</p>
+        <button id="resetReps" class="btn small">Reset count</button>
+      </div>
     </section>
 
     <section id="panel-face" class="panel" hidden>
-      <h2>Expressions</h2>
-      <div id="expressions" class="tags"><p class="muted">No face in view yet.</p></div>
-      <label class="check"><input id="mesh" type="checkbox" checked> Show the full 478-point mesh</label>
-      <h2>Strongest blendshapes</h2>
-      <div id="shapes" class="bars"></div>
+      <div class="card">
+        <h2>Expressions</h2>
+        <div id="expressions" class="tags"><p class="muted">No face in view yet.</p></div>
+        <label class="check"><input id="mesh" type="checkbox" checked> Show the full 478-point mesh</label>
+      </div>
+      <div class="card">
+        <h2>Strongest blendshapes</h2>
+        <div id="shapes" class="bars"><p class="muted">Scores appear when a face is in view.</p></div>
+      </div>
     </section>
-    <p class="keys">Keys 1, 2 and 3 switch between hands, body and face.</p>
+
+    <details class="card keys">
+      <summary>Keyboard shortcuts</summary>
+      <dl>
+        <dt>Space</dt><dd>Start or stop</dd>
+        <dt>1 2 3</dt><dd>Hands, body, face</dd>
+        <dt>D</dt><dd>Drawing on or off</dd>
+        <dt>Z / Shift+Z</dt><dd>Undo, redo</dd>
+        <dt>C</dt><dd>Clear drawing</dd>
+        <dt>[ ]</dt><dd>Brush size</dd>
+        <dt>S</dt><dd>Save image</dd>
+        <dt>O</dt><dd>Open a photo or video</dd>
+      </dl>
+      <p class="muted">Models load from <span id="assets">–</span>.</p>
+    </details>
   </aside>
 </main>
 <script type="module" src="js/app.js"></script>

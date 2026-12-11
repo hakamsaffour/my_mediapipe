@@ -41,11 +41,11 @@ export function createBody() {
       const s = w / 640;
       for (const lm of res.landmarks) {
         du.drawConnectors(lm, V.PoseLandmarker.POSE_CONNECTIONS, { color: 'rgba(255,255,255,.85)', lineWidth: 3 * s });
-        du.drawLandmarks(lm, { color: '#0d7680', fillColor: '#0d7680',
+        du.drawLandmarks(lm, { color: '#14b8a6', fillColor: '#14b8a6',
           radius: (d) => V.DrawingUtils.lerp(d.from?.z ?? 0, -0.15, 0.1, 6, 2) * s });
         const { ids } = this.pick(lm);
-        du.drawConnectors(lm, [{ start: ids[0], end: ids[1] }, { start: ids[1], end: ids[2] }], { color: '#990f3d', lineWidth: 7 * s });
-        du.drawLandmarks([lm[ids[1]]], { color: '#fff', fillColor: '#990f3d', radius: 9 * s, lineWidth: 2 * s });
+        du.drawConnectors(lm, [{ start: ids[0], end: ids[1] }, { start: ids[1], end: ids[2] }], { color: '#f43f5e', lineWidth: 7 * s });
+        du.drawLandmarks([lm[ids[1]]], { color: '#fff', fillColor: '#f43f5e', radius: 9 * s, lineWidth: 2 * s });
       }
     },
 
