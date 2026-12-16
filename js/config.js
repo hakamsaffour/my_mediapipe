@@ -2,7 +2,7 @@
 // If you ran scripts/fetch-assets.sh, local copies in lib/ and models/ are used
 // (works offline). Otherwise the app falls back to the official CDN and model bucket.
 
-export const MP_VERSION = '1.3.0';
+export const MP_VERSION = '1.4.0';
 const CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
 const GCS = 'https://storage.googleapis.com/mediapipe-models';
 const here = (p) => new URL(`../${p}`, import.meta.url).href;

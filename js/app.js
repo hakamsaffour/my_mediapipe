@@ -514,6 +514,7 @@ document.addEventListener('keydown', (e) => {
     f: () => $('fitBtn').click(),
     r: () => toggleRecording(),
     o: () => $('file').click(),
+    v: () => $('fullBtn').click(),
     '[': () => setSize(painter.opts.size - 2),
     ']': () => setSize(painter.opts.size + 2),
   }[k];
@@ -529,6 +530,32 @@ addEventListener('resize', () => {
   lastTall = tall;
   if (running && source === 'camera' && matchMedia('(pointer: coarse)').matches) setTimeout(startCamera, 300);
 });
+
+// ---- Full-screen camera view ----
+// Uses the Fullscreen API where it works; the CSS class alone also fills the window (iOS, some WebViews).
+const device = document.querySelector('.device');
+function setFull(on) {
+  device.classList.toggle('full', on);
+  document.body.classList.toggle('has-full', on);
+  $('fullBtn').setAttribute('aria-pressed', on);
+  $('fullBtn').querySelector('use').setAttribute('href', on ? '#i-shrink' : '#i-expand');
+  $('fullBtn').setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
+  $('fillBtn').hidden = !on;
+  if (on && !document.fullscreenElement && device.requestFullscreen) device.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (!on) { stage.classList.remove('cover'); $('fillBtn').setAttribute('aria-pressed', 'false'); }
+}
+$('fullBtn').addEventListener('click', () => setFull(!device.classList.contains('full')));
+$('fillBtn').addEventListener('click', () => {
+  const on = stage.classList.toggle('cover');
+  $('fillBtn').setAttribute('aria-pressed', on);
+  toast(on ? 'Filling the screen (edges cropped)' : 'Showing the whole picture');
+});
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && device.classList.contains('full')) setFull(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && device.classList.contains('full')) setFull(false); });
+
+// Tap the GPU/CPU chip to see why.
+$('delegate').addEventListener('click', () => toast($('gpuInfo').textContent.slice(0, 200)));
 
 setSize(10); setColor(COLORS[0]); ui.changed();
 requestAnimationFrame(loop);

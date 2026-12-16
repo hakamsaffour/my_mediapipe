@@ -2,7 +2,7 @@
 
 Real-time hand, body, face and scene tracking in the browser, built on
 [Google MediaPipe Tasks for Web](https://ai.google.dev/edge/mediapipe/solutions/guide)
-(`@mediapipe/tasks-vision` 1.3.0). No build step and no backend: every frame is processed
+(`@mediapipe/tasks-vision` 1.4.0). No build step and no backend: every frame is processed
 on your device with WebAssembly, on the GPU where available, with a CPU fallback.
 
 Live: https://hakamsaffour.github.io/my_mediapipe/

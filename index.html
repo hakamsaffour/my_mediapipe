@@ -31,6 +31,9 @@
     <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/></symbol>
     <symbol id="i-shapes" viewBox="0 0 24 24"><circle cx="7.5" cy="8" r="4"/><path d="M13.5 13.5h7v7h-7zM4 20.5l3.5-6 3.5 6z"/></symbol>
     <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
+    <symbol id="i-crop" viewBox="0 0 24 24"><rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="M8 12h8M12 9v6"/></symbol>
     <symbol id="i-rec" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14"/></symbol>
   </defs>
@@ -67,6 +70,10 @@
       <canvas id="ink"></canvas>
       <canvas id="overlay"></canvas>
       <canvas id="game" hidden></canvas>
+      <div class="viewbtns">
+        <button id="fillBtn" class="vbtn" aria-pressed="false" title="Fill the screen (crops the edges)" aria-label="Fill the screen" hidden><svg><use href="#i-crop"/></svg></button>
+        <button id="fullBtn" class="vbtn" aria-pressed="false" title="Full screen (V)" aria-label="Full screen"><svg><use href="#i-expand"/></svg></button>
+      </div>
       <div id="gameHud" class="ghud" hidden>
         <div id="gLeft" class="gscore"></div>
         <span id="gCombo" class="gcombo" hidden></span>
@@ -367,6 +374,7 @@
         <dt>F</dt><dd>Reset zoom and rotation</dd>
         <dt>R</dt><dd>Record or stop a video clip</dd>
         <dt>O</dt><dd>Open a photo or video</dd>
+        <dt>V</dt><dd>Full-screen camera on or off</dd>
       </dl>
       <p class="muted">Models load from <span id="assets">–</span>.</p>
     </details>

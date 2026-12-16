@@ -3,7 +3,7 @@
 # so it runs without reaching a CDN. Optional: without these the app loads them from the web.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="${MP_VERSION:-1.3.0}"
+VERSION="${MP_VERSION:-1.4.0}"
 GCS=https://storage.googleapis.com/mediapipe-models
 
 echo "Fetching @mediapipe/tasks-vision@$VERSION"
