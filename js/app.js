@@ -48,7 +48,27 @@ const MODEL_OF = new Proxy({}, { get: (_, k) => (typeof MODEL_FOR[k] === 'functi
 const LABEL = { hands: 'hand and gesture', body: 'pose', face: 'face', scene: 'background and object', train: 'hand and gesture', game: 'hand and gesture' };
 const LIVE = { hands: 'hands and gestures', body: 'body pose', face: 'face and expressions', scene: 'background and objects', train: 'your signs', game: 'your game moves' };
 const TITLE = { hands: 'Hands', body: 'Body', face: 'Face', scene: 'Scene', train: 'Train', game: 'Games' };
-const tasks = {};
+const tasks = {}, delegateOf = {}, gpuNote = {};
+
+// What graphics the browser offers, shown in Settings to explain GPU or CPU.
+const GL = (() => {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return { ok: false, name: 'WebGL2 is not available in this browser' };
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return { ok: true, name: String(name) };
+  } catch (e) { return { ok: false, name: e.message }; }
+})();
+function showDelegate(id) {
+  const d = delegateOf[id];
+  if (!d) return;
+  $('delegate').textContent = d;
+  $('gpuInfo').textContent = d === 'GPU' ? `Running on the GPU (${GL.name}).`
+    : gpuNote[id] ? `GPU could not start (${gpuNote[id].slice(0, 160)}), so the CPU is used. Graphics: ${GL.name}.`
+    : `Running on the CPU. Graphics: ${GL.name}.`;
+}
 
 let V, fileset, du, modeId = 'hands';
 let source = null;   // 'camera' | 'video' | 'photo' | null
@@ -88,12 +108,21 @@ async function ensureTask(mode) {
   const copy = (m) => (m.modelAssetBuffer ? { modelAssetBuffer: m.modelAssetBuffer.slice() }
     : m.modelAssetPath ? m : Object.fromEntries(Object.entries(m).map(([k, v]) => [k, copy(v)])));
   const fresh = () => copy(model);
-  try {
-    tasks[id] = await modes[id].create(V, fileset, fresh(), 'GPU'); $('delegate').textContent = 'GPU';
-  } catch (e) {
-    console.warn('GPU delegate failed, falling back to CPU', e);
-    tasks[id] = await modes[id].create(V, fileset, fresh(), 'CPU'); $('delegate').textContent = 'CPU';
+  // GPU first (WebGL2 on an OffscreenCanvas), then GPU on a regular canvas (some Android
+  // browsers and WebViews only give WebGL to a page canvas), then CPU as the last resort.
+  const pref = $('processor').value;
+  const tries = pref === 'cpu' ? [['CPU']] : [['GPU'], ['GPU', () => document.createElement('canvas')], ...(pref === 'gpu' ? [] : [['CPU']])];
+  let lastErr = null;
+  for (const [delegate, glCanvas] of tries) {
+    try {
+      tasks[id] = await modes[id].create(V, fileset, fresh(), delegate, glCanvas);
+      delegateOf[id] = delegate; break;
+    } catch (e) { console.warn(`${delegate} delegate failed`, e); lastErr = e; }
   }
+  if (!tasks[id]) throw lastErr || new Error('No processor available');
+  gpuNote[id] = delegateOf[id] === 'CPU' && pref !== 'cpu' && lastErr ? lastErr.message || String(lastErr) : '';
+  showDelegate(id);
+  if (gpuNote[id]) toast('GPU unavailable here, using CPU (see Settings)');
   return tasks[id];
 }
 
@@ -114,6 +143,7 @@ async function setMode(id) {
   modes[id].reset();
   try {
     await ensureTask(id);
+    showDelegate(MODEL_OF[id]);
     refresh();
     if (source === 'photo' || (source && !running)) runOnce();
   } catch (e) { setStatus(`Couldn't load the model: ${e.message}`, true); }
@@ -142,7 +172,11 @@ async function startCamera() {
   stopStream();
   setStatus('Asking for the camera…');
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' }, audio: false });
+    // Ask for a frame shaped like the screen, so a phone held upright gets a tall picture.
+    const tall = innerHeight > innerWidth;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
+      facingMode: 'user', width: { ideal: tall ? 720 : 1280 }, height: { ideal: tall ? 1280 : 720 },
+      aspectRatio: { ideal: tall ? 9 / 16 : 16 / 9 }, frameRate: { ideal: 30 } } });
   } catch (e) {
     setStatus("Couldn't start the camera (blocked or not allowed). Check the browser's camera permission, or open a photo or video instead.", true);
     refresh(); return;
@@ -217,6 +251,9 @@ let frameNo = 0;
 function scaled(src) {
   const sp = SPEED[$('speed').value];
   const w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
+  // On the GPU the frame goes straight to a texture and the model resizes it there, so a
+  // CPU-side downscale only costs time. Scene is the exception: its mask size follows the input.
+  if (delegateOf[MODEL_OF[modeId]] === 'GPU' && modeId !== 'scene') return src;
   if (!sp.max || w <= sp.max) return src;
   small.width = sp.max; small.height = Math.round((h / w) * sp.max);
   sctx.drawImage(src, 0, 0, small.width, small.height);
@@ -257,6 +294,8 @@ function runOnce() {
 function loop(t) {
   if (running && (source === 'camera' || source === 'video') && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
     lastVideoTime = video.currentTime;
+    // Phones rotate the camera picture when the device turns: follow its new shape.
+    if (video.videoWidth && (video.videoWidth !== overlay.width || video.videoHeight !== overlay.height)) sizeTo(video.videoWidth, video.videoHeight);
     if (++frameNo % SPEED[$('speed').value].skip === 0) infer(video);
     if (lastFrame) fps = fps * 0.9 + (1000 / (t - lastFrame)) * 0.1;
     lastFrame = t;
@@ -401,6 +440,16 @@ for (const b of document.querySelectorAll('[data-tool]')) b.addEventListener('cl
 $('smartBtn').addEventListener('click', () => setSmart(!painter.opts.smart));
 $('fitBtn').addEventListener('click', () => { painter.resetView(); painter.render(); ui.changed(); });
 $('recBtn').addEventListener('click', toggleRecording);
+$('processor').addEventListener('change', () => {
+  try { localStorage.setItem('vs-processor', $('processor').value); } catch {}
+  for (const k of Object.keys(tasks)) {
+    const t = tasks[k];
+    try { (t.close ? [t] : Object.values(t)).forEach((x) => x.close?.()); } catch {}
+    delete tasks[k]; delete delegateOf[k];
+  }
+  setMode(modeId);
+});
+try { const pr = localStorage.getItem('vs-processor'); if (['auto', 'gpu', 'cpu'].includes(pr)) $('processor').value = pr; } catch {}
 $('speed').addEventListener('change', () => { try { localStorage.setItem('vs-speed', $('speed').value); } catch {} });
 try { const sp = localStorage.getItem('vs-speed'); if (sp && SPEED[sp]) $('speed').value = sp; } catch {}
 // Actions that custom signs can trigger.
@@ -470,6 +519,15 @@ document.addEventListener('keydown', (e) => {
   }[k];
   if (!act || (e.ctrlKey && k !== 'z' && k !== 'y')) return;
   e.preventDefault(); act();
+});
+
+// Turning a phone: restart the camera with constraints for the new shape (keeps tracking running).
+let lastTall = innerHeight > innerWidth;
+addEventListener('resize', () => {
+  const tall = innerHeight > innerWidth;
+  if (tall === lastTall) return;
+  lastTall = tall;
+  if (running && source === 'camera' && matchMedia('(pointer: coarse)').matches) setTimeout(startCamera, 300);
 });
 
 setSize(10); setColor(COLORS[0]); ui.changed();

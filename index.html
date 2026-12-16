@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vision studio</title>
 <meta name="claude:search" content="A browser computer-vision studio built on Google MediaPipe. Point it at a webcam, photo or video to track hands and gestures and paint in the air with pinch or point drawing, brushes, colours, undo and image export; track body pose with an exercise rep counter; or see a face mesh with expression scores. A dark camera stage with an on-video readout and a drawing toolbar beside a clean control panel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -334,7 +334,15 @@
           <option value="fast">Fastest (480 px, every other frame)</option>
         </select>
       </label>
-      <p class="muted">Use Fastest on older laptops if tracking feels slow.</p>
+      <p class="muted">Use Fastest on older phones and laptops if tracking feels slow. On the GPU, frames go to the model at full size.</p>
+      <label class="field"><span>Processor</span>
+        <select id="processor">
+          <option value="auto" selected>Automatic (GPU, CPU if it fails)</option>
+          <option value="gpu">GPU only</option>
+          <option value="cpu">CPU only</option>
+        </select>
+      </label>
+      <p id="gpuInfo" class="muted">Checking graphics…</p>
       <label class="check"><input id="handsFree" type="checkbox"> Hands-free control</label>
       <div id="hfOpts" hidden>
         <p class="muted">Move the cursor with your index finger (Hands and Train tabs) or your nose (Face tab). Pinch, or open your mouth, to click; rest at the top or bottom edge to scroll. Drawing pauses while this is on.</p>

@@ -103,7 +103,8 @@ const FILTERS = {
 export function createFace() {
   return {
     id: 'face',
-    create: (V, fileset, model, delegate) => V.FaceLandmarker.createFromOptions(fileset, {
+    create: (V, fileset, model, delegate, glCanvas) => V.FaceLandmarker.createFromOptions(fileset, {
+      canvas: glCanvas?.(),
       baseOptions: { ...model, delegate },
       runningMode: 'VIDEO', numFaces: 1, outputFaceBlendshapes: true,
     }),

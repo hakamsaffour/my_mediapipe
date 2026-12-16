@@ -58,7 +58,8 @@ export function createHands(painter, ui) {
 
   return {
     id: 'hands',
-    create: (V, fileset, model, delegate) => V.GestureRecognizer.createFromOptions(fileset, {
+    create: (V, fileset, model, delegate, glCanvas) => V.GestureRecognizer.createFromOptions(fileset, {
+      canvas: glCanvas?.(),
       baseOptions: { ...model, delegate },
       runningMode: 'VIDEO', numHands: 2,
       minHandDetectionConfidence: 0.5, minHandPresenceConfidence: 0.5, minTrackingConfidence: 0.5,

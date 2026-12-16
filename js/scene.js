@@ -33,13 +33,15 @@ export function createScene(env) {
 
   return {
     id: 'scene',
-    async create(V, fileset, models, delegate) {
+    async create(V, fileset, models, delegate, glCanvas) {
       const [seg, det] = await Promise.all([
         V.ImageSegmenter.createFromOptions(fileset, {
+          canvas: glCanvas?.(),
           baseOptions: { ...models.segment, delegate }, runningMode: 'VIDEO',
           outputConfidenceMasks: true, outputCategoryMask: false,
         }),
         V.ObjectDetector.createFromOptions(fileset, {
+          canvas: glCanvas?.(),
           baseOptions: { ...models.objects, delegate }, runningMode: 'VIDEO',
           scoreThreshold: 0.4, maxResults: 12,
         }),

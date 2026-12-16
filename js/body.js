@@ -125,7 +125,8 @@ export function createBody() {
 
   return {
     id: 'body',
-    create: (V, fileset, model, delegate) => V.PoseLandmarker.createFromOptions(fileset, {
+    create: (V, fileset, model, delegate, glCanvas) => V.PoseLandmarker.createFromOptions(fileset, {
+      canvas: glCanvas?.(),
       baseOptions: { ...model, delegate },
       runningMode: 'VIDEO', numPoses: 1,
       minPoseDetectionConfidence: 0.5, minPosePresenceConfidence: 0.5, minTrackingConfidence: 0.5,
