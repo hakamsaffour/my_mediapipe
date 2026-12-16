@@ -120,6 +120,7 @@ async function ensureTask(mode) {
     } catch (e) { console.warn(`${delegate} delegate failed`, e); lastErr = e; }
   }
   if (!tasks[id]) throw lastErr || new Error('No processor available');
+  if (id === 'hands') applyHands();
   gpuNote[id] = delegateOf[id] === 'CPU' && pref !== 'cpu' && lastErr ? lastErr.message || String(lastErr) : '';
   showDelegate(id);
   if (gpuNote[id]) toast('GPU unavailable here, using CPU (see Settings)');
@@ -173,9 +174,10 @@ async function startCamera() {
   setStatus('Asking for the camera…');
   try {
     // Ask for a frame shaped like the screen, so a phone held upright gets a tall picture.
-    const tall = innerHeight > innerWidth;
+    // Its size follows the Speed setting: a smaller picture is faster to process and to draw on.
+    const tall = innerHeight > innerWidth, long = speed().cam, short = Math.round((long * 9) / 16);
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: {
-      facingMode: 'user', width: { ideal: tall ? 720 : 1280 }, height: { ideal: tall ? 1280 : 720 },
+      facingMode: 'user', width: { ideal: tall ? short : long }, height: { ideal: tall ? long : short },
       aspectRatio: { ideal: tall ? 9 / 16 : 16 / 9 }, frameRate: { ideal: 30 } } });
   } catch (e) {
     setStatus("Couldn't start the camera (blocked or not allowed). Check the browser's camera permission, or open a photo or video instead.", true);
@@ -246,10 +248,24 @@ function refresh() {
 // Speed setting: the model sees a downscaled copy of the frame (landmarks are normalised,
 // so nothing else changes), and "fast" skips every other frame.
 const small = document.createElement('canvas'), sctx = small.getContext('2d');
-const SPEED = { quality: { max: 0, skip: 1 }, balanced: { max: 640, skip: 1 }, fast: { max: 480, skip: 2 } };
+// cam: long side of the camera picture (also the size of every drawing canvas); max: CPU input size;
+// skip: run the model on every nth frame; hands: hands tracked; panel: ms between side-panel refreshes.
+const SPEED = {
+  quality: { cam: 1280, max: 0, skip: 1, hands: 2, panel: 80 },
+  balanced: { cam: 960, max: 640, skip: 1, hands: 2, panel: 120 },
+  fast: { cam: 640, max: 480, skip: 1, hands: 1, panel: 180 },
+  saver: { cam: 480, max: 320, skip: 2, hands: 1, panel: 250 },
+};
+const PHONE = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
+const speed = () => SPEED[$('speed').value] || SPEED.balanced;
+// The side panel is text and bars: refreshing it a few times a second is plenty, and on phones
+// rebuilding it every frame costs more than the tracking. Body counts reps in update, so it runs every frame.
+const EVERY_FRAME = new Set(['body']);
+let lastPanel = 0, inferCount = 0, inferT0 = 0;
+function applyHands() { const t = tasks.hands; if (t?.setOptions) t.setOptions({ numHands: speed().hands }).catch?.(() => {}); }
 let frameNo = 0;
 function scaled(src) {
-  const sp = SPEED[$('speed').value];
+  const sp = speed();
   const w = src.videoWidth || src.naturalWidth || src.width, h = src.videoHeight || src.naturalHeight || src.height;
   // On the GPU the frame goes straight to a texture and the model resizes it there, so a
   // CPU-side downscale only costs time. Scene is the exception: its mask size follows the input.
@@ -271,10 +287,16 @@ function infer(src) {
   try {
     const t0 = performance.now();
     const res = modes[modeId].process(task, src, ts);
-    $('ms').textContent = `${(performance.now() - t0).toFixed(0)} ms`;
+    const took = performance.now() - t0;
     ctx.clearRect(0, 0, overlay.width, overlay.height);
     modes[modeId].render(res, { ctx, du, V, w: overlay.width, now, orig });
-    modes[modeId].update(res);
+    // Model frames per second, measured over about one second.
+    inferCount++;
+    if (now - inferT0 > 1000) { fps = (inferCount * 1000) / (now - inferT0); inferCount = 0; inferT0 = now; $('fps').textContent = fps.toFixed(0); }
+    if (EVERY_FRAME.has(modeId) || !running || now - lastPanel > speed().panel) {
+      modes[modeId].update(res); lastPanel = now;
+      $('ms').textContent = `${took.toFixed(0)} ms`;
+    }
     const aspect = overlay.width / overlay.height;
     if (modeId === 'hands' && $('signShortcuts').checked && modes.train.hasSigns()) modes.train.observe(res, aspect, now);
     if (modeId === 'hands' || modeId === 'train') cursor.feed('hand', res, aspect, now);
@@ -296,10 +318,7 @@ function loop(t) {
     lastVideoTime = video.currentTime;
     // Phones rotate the camera picture when the device turns: follow its new shape.
     if (video.videoWidth && (video.videoWidth !== overlay.width || video.videoHeight !== overlay.height)) sizeTo(video.videoWidth, video.videoHeight);
-    if (++frameNo % SPEED[$('speed').value].skip === 0) infer(video);
-    if (lastFrame) fps = fps * 0.9 + (1000 / (t - lastFrame)) * 0.1;
-    lastFrame = t;
-    $('fps').textContent = fps.toFixed(0);
+    if (++frameNo % speed().skip === 0) infer(video);
   }
   requestAnimationFrame(loop);
 }
@@ -450,8 +469,15 @@ $('processor').addEventListener('change', () => {
   setMode(modeId);
 });
 try { const pr = localStorage.getItem('vs-processor'); if (['auto', 'gpu', 'cpu'].includes(pr)) $('processor').value = pr; } catch {}
-$('speed').addEventListener('change', () => { try { localStorage.setItem('vs-speed', $('speed').value); } catch {} });
-try { const sp = localStorage.getItem('vs-speed'); if (sp && SPEED[sp]) $('speed').value = sp; } catch {}
+$('speed').addEventListener('change', () => {
+  try { localStorage.setItem('vs-speed', $('speed').value); } catch {}
+  applyHands();
+  if (running && source === 'camera') startCamera(); // new picture size
+  toast(`Speed: ${$('speed').selectedOptions[0].text}`);
+});
+// Phones start on Fast unless you picked something; the heavy face mesh starts off there too.
+try { const sp = localStorage.getItem('vs-speed'); $('speed').value = sp && SPEED[sp] ? sp : PHONE ? 'fast' : 'balanced'; } catch {}
+if (PHONE) $('mesh').checked = false;
 // Actions that custom signs can trigger.
 function runAction(a, name) {
   const done = {

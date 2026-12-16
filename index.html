@@ -336,12 +336,13 @@
       <h2>Settings</h2>
       <label class="field"><span>Speed</span>
         <select id="speed">
-          <option value="quality">Best quality (full resolution)</option>
-          <option value="balanced" selected>Balanced (640 px input)</option>
-          <option value="fast">Fastest (480 px, every other frame)</option>
+          <option value="quality">Best quality (1280 px camera, 2 hands)</option>
+          <option value="balanced" selected>Balanced (960 px camera, 2 hands)</option>
+          <option value="fast">Fast (640 px camera, 1 hand)</option>
+          <option value="saver">Battery saver (480 px, every other frame, 1 hand)</option>
         </select>
       </label>
-      <p class="muted">Use Fastest on older phones and laptops if tracking feels slow. On the GPU, frames go to the model at full size.</p>
+      <p class="muted">Phones start on Fast. The fps and ms on the video show model frames per second and time per frame, so you can compare. Two-hand zoom needs a 2-hand setting.</p>
       <label class="field"><span>Processor</span>
         <select id="processor">
           <option value="auto" selected>Automatic (GPU, CPU if it fails)</option>
